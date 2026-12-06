@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generato da tools/avatars/make_avatars.py: non modificare a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#CFE8F7" android:pathData="M0,0 h100 v100 h-100 Z" />
+    <group android:scaleX="1" android:scaleY="1" android:pivotX="50" android:pivotY="50" android:translateY="0">
+    <path android:fillColor="#FF2E3440" android:pathData="M20.00,55.00 a30.00,29.00 0 1,0 60.00,0 a30.00,29.00 0 1,0 -60.00,0 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M29.00,58.00 a12.00,15.00 0 1,0 24.00,0 a12.00,15.00 0 1,0 -24.00,0 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M47.00,58.00 a12.00,15.00 0 1,0 24.00,0 a12.00,15.00 0 1,0 -24.00,0 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34.00,68.00 a16.00,12.00 0 1,0 32.00,0 a16.00,12.00 0 1,0 -32.00,0 Z" />
+    <path android:fillColor="#FF2B2A33" android:pathData="M38.80,55.00 a3.20,3.80 0 1,0 6.40,0 a3.20,3.80 0 1,0 -6.40,0 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42.00,53.70 a1.10,1.10 0 1,0 2.20,0 a1.10,1.10 0 1,0 -2.20,0 Z" />
+    <path android:fillColor="#FF2B2A33" android:pathData="M54.80,55.00 a3.20,3.80 0 1,0 6.40,0 a3.20,3.80 0 1,0 -6.40,0 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M58.00,53.70 a1.10,1.10 0 1,0 2.20,0 a1.10,1.10 0 1,0 -2.20,0 Z" />
+    <path android:fillColor="#73FF8FA3" android:pathData="M30.00,64.00 a4.00,2.50 0 1,0 8.00,0 a4.00,2.50 0 1,0 -8.00,0 Z" />
+    <path android:fillColor="#73FF8FA3" android:pathData="M62.00,64.00 a4.00,2.50 0 1,0 8.00,0 a4.00,2.50 0 1,0 -8.00,0 Z" />
+    <path android:fillColor="#FFF59E2C" android:pathData="M43.50,63.00 a6.50,3.60 0 1,0 13.00,0 a6.50,3.60 0 1,0 -13.00,0 Z" />
+    <path android:strokeColor="#FFD9822B" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44.5,63 L55.5,63" />
+    </group>
+</vector>

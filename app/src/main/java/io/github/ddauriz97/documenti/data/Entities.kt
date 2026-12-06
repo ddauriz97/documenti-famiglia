@@ -44,6 +44,8 @@ data class Person(
     val plate: String? = null,
     /** Numeri personali oltre al codice fiscale: JSON [{"t": tipo, "l": etichetta, "v": valore}]. */
     val idNumbers: String? = null,
+    /** Immagine preimpostata (chiave, ad esempio "fox"); null = iniziale o icona. */
+    val avatar: String? = null,
 )
 
 const val KIND_VEHICLE = "VEICOLO"

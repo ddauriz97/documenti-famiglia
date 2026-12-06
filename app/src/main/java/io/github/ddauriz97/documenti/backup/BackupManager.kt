@@ -153,6 +153,7 @@ class BackupManager(
         .put("name", name)
         .put("fiscalCode", fiscalCode)
         .put("colorIndex", colorIndex)
+        .putOpt("avatar", avatar)
         .put("createdAt", createdAt)
         .putOpt("kind", kind)
         .putOpt("firstName", firstName)
@@ -178,6 +179,7 @@ class BackupManager(
         name = getString("name"),
         fiscalCode = optString("fiscalCode", ""),
         colorIndex = optInt("colorIndex", 0),
+        avatar = optText("avatar"),
         createdAt = optLong("createdAt", System.currentTimeMillis()),
         kind = optText("kind"),
         firstName = optText("firstName"),

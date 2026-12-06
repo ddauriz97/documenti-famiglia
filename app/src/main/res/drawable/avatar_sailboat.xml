@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generato da tools/avatars/make_avatars.py: non modificare a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#D4ECF7" android:pathData="M0,0 h100 v100 h-100 Z" />
+    <group android:scaleX="1.04" android:scaleY="1.04" android:pivotX="50" android:pivotY="50" android:translateY="-3">
+    <path android:strokeColor="#FF5B4636" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M50,16 L50,63" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M52.5,19 L52.5,59 L80,59 Z" />
+    <path android:fillColor="#FFF28A6B" android:pathData="M47.5,26 L47.5,59 L24,59 Z" />
+    <path android:fillColor="#FF2E5E9E" android:pathData="M14,63 L86,63 Q82,74 73,76 L27,76 Q18,74 14,63 Z" />
+    <path android:fillColor="#D9FFFFFF" android:pathData="M14,63 h72 v2.4 h-72 Z" />
+    <path android:strokeColor="#FF3D8FC7" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10,82 q5,-3 10,0 t10,0 t10,0 t10,0 t10,0 t10,0 t10,0 t10,0" />
+    </group>
+</vector>

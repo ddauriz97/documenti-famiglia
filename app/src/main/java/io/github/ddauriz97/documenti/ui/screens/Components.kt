@@ -174,6 +174,10 @@ fun idCheckMessage(result: Int): String? = when (result) {
 
 @Composable
 fun PersonAvatar(person: Person, size: Dp = 44.dp) {
+    Avatars.find(person.avatar)?.let {
+        AvatarImage(it, size)
+        return
+    }
     val color = AvatarColors[abs(person.colorIndex) % AvatarColors.size]
     Box(
         modifier = Modifier

@@ -348,6 +348,7 @@ fun PersonEditScreen(vm: AppViewModel, personId: Long?, vehicleParam: Boolean) {
     var lastName by rememberSaveable { mutableStateOf(existing?.lastName.orEmpty()) }
     var vehicleName by rememberSaveable { mutableStateOf(if (vehicle) existing?.name.orEmpty() else "") }
     var plate by rememberSaveable { mutableStateOf(existing?.plate.orEmpty()) }
+    var avatar by rememberSaveable { mutableStateOf(existing?.avatar) }
     var sex by rememberSaveable { mutableStateOf(existing?.sex.orEmpty()) }
     var birthDate by rememberSaveable { mutableStateOf(existing?.birthDate) }
     var birthPlace by rememberSaveable { mutableStateOf(existing?.birthPlace.orEmpty()) }
@@ -431,10 +432,11 @@ fun PersonEditScreen(vm: AppViewModel, personId: Long?, vehicleParam: Boolean) {
         fun String.orNull() = trim().ifBlank { null }
         val base = existing ?: Person(name = "", colorIndex = all.size, kind = if (vehicle) KIND_VEHICLE else null)
         val person = if (vehicle) {
-            base.copy(name = vehicleName.trim(), plate = plate.orNull()?.uppercase())
+            base.copy(name = vehicleName.trim(), plate = plate.orNull()?.uppercase(), avatar = avatar)
         } else {
             base.copy(
                 name = "${firstName.trim()} ${lastName.trim()}".trim(),
+                avatar = avatar,
                 firstName = firstName.orNull(),
                 lastName = lastName.orNull(),
                 sex = sex.orNull(),
@@ -491,6 +493,9 @@ fun PersonEditScreen(vm: AppViewModel, personId: Long?, vehicleParam: Boolean) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            val preview = (existing ?: Person(name = "", colorIndex = all.size, kind = if (vehicle) KIND_VEHICLE else null))
+                .copy(name = if (vehicle) vehicleName else "$firstName $lastName".trim().ifBlank { "?" })
+            AvatarPicker(preview = preview, vehicle = vehicle, selected = avatar, onSelect = { avatar = it })
             if (vehicle) {
                 OutlinedTextField(
                     value = vehicleName,
