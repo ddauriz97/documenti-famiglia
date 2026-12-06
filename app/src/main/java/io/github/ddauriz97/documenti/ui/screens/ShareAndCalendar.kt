@@ -38,6 +38,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ddauriz97.documenti.data.DocType
 import io.github.ddauriz97.documenti.data.Person
+import io.github.ddauriz97.documenti.data.docType
+import io.github.ddauriz97.documenti.data.isArchived
+import io.github.ddauriz97.documenti.data.soonDays
 import io.github.ddauriz97.documenti.ids.Countries
 import io.github.ddauriz97.documenti.settings.AppSettings
 import io.github.ddauriz97.documenti.util.ExpiryStatus
