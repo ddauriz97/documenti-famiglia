@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.ddauriz97.documenti.R
+import androidx.compose.ui.res.stringResource
 import io.github.ddauriz97.documenti.ui.AppViewModel
 import io.github.ddauriz97.documenti.util.PdfPages
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +89,7 @@ fun PdfViewerScreen(vm: AppViewModel, file: String, title: String) {
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = vm::back) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
             )
@@ -101,7 +103,7 @@ fun PdfViewerScreen(vm: AppViewModel, file: String, title: String) {
                     .padding(padding),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Non riesco ad aprire questo PDF", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.pdf_open_failed), style = MaterialTheme.typography.bodyLarge)
             }
             pdf == null -> Box(
                 Modifier
@@ -141,7 +143,7 @@ fun PdfViewerScreen(vm: AppViewModel, file: String, title: String) {
                             if (bitmap != null) {
                                 Image(
                                     bitmap,
-                                    contentDescription = "Pagina ${index + 1}",
+                                    contentDescription = stringResource(R.string.page_n, index + 1),
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize(),
                                 )

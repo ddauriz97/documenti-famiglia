@@ -13,7 +13,7 @@ data class Place(
 ) {
     val isForeign: Boolean get() = province == "EE"
     val isCurrent: Boolean get() = validTo == null
-    val display: String get() = if (isForeign) "$name (estero)" else "$name ($province)"
+    val display: String get() = if (isForeign) name else "$name ($province)"
 
     fun validOn(epochDay: Long?): Boolean =
         epochDay == null || ((validFrom == null || epochDay >= validFrom) && (validTo == null || epochDay <= validTo))

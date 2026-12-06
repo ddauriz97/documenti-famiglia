@@ -1,9 +1,14 @@
 package io.github.ddauriz97.documenti.data
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import io.github.ddauriz97.documenti.R
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Una scheda: una persona della famiglia oppure un veicolo ([kind] = "VEICOLO").
@@ -37,6 +42,8 @@ data class Person(
     val healthNotes: String? = null,
     /** Targa, solo per i veicoli. */
     val plate: String? = null,
+    /** Numeri personali oltre al codice fiscale: JSON [{"t": tipo, "l": etichetta, "v": valore}]. */
+    val idNumbers: String? = null,
 )
 
 const val KIND_VEHICLE = "VEICOLO"
@@ -83,6 +90,10 @@ data class Document(
     val calendarEvents: String? = null,
     /** Se valorizzato, il documento è stato sostituito da uno rinnovato ed è in archivio. */
     val archivedAt: Long? = null,
+    /** Paese che ha rilasciato il documento (codice ISO a due lettere). */
+    val country: String? = null,
+    /** Campi aggiuntivi: JSON [{"k": chiave o etichetta, "v": valore}]. */
+    val extraFields: String? = null,
 )
 
 /** Pagine in più (foto) o file PDF allegati a un documento. */
@@ -114,26 +125,29 @@ const val ATTACHMENT_PHOTO = "FOTO"
 const val ATTACHMENT_PDF = "PDF"
 
 enum class DocType(
-    val label: String,
+    @StringRes val label: Int,
     val defaultReminder: Int,
     val forVehicle: Boolean = false,
-    val numberLabel: String = "Numero del documento",
-    val issuerLabel: String = "Rilasciato da",
-    val issueLabel: String = "Rilascio",
-    val expiryLabel: String = "Scadenza",
+    @StringRes val numberLabel: Int = R.string.field_number,
+    @StringRes val issuerLabel: Int = R.string.field_issued_by,
+    @StringRes val issueLabel: Int = R.string.field_issue_date,
+    @StringRes val expiryLabel: Int = R.string.field_expiry,
 ) {
-    CARTA_IDENTITA("Carta d'identità", 90),
-    PASSAPORTO("Passaporto", 180),
-    PATENTE("Patente", 90),
-    TESSERA_SANITARIA("Tessera sanitaria", 60, numberLabel = "Numero della tessera"),
-    PERMESSO_SOGGIORNO("Permesso di soggiorno", 90),
-    TESSERA_ELETTORALE("Tessera elettorale", 0),
-    LIBRETTO("Libretto di circolazione", 0, true, "Numero del libretto", "Intestatario", "Immatricolazione", "Scadenza"),
-    ASSICURAZIONE("Assicurazione", 30, true, "Numero di polizza", "Compagnia", "Decorrenza", "Scadenza"),
-    BOLLO("Bollo auto", 30, true, "Riferimento pagamento", "Regione", "Pagato il", "Prossima scadenza"),
-    REVISIONE("Revisione", 30, true, "Numero", "Centro revisioni", "Ultima revisione", "Prossima revisione"),
-    TAGLIANDO("Tagliando", 30, true, "Chilometri", "Officina", "Ultimo tagliando", "Prossimo tagliando"),
-    ALTRO("Altro documento", 60);
+    CARTA_IDENTITA(R.string.doc_id_card, 90),
+    PASSAPORTO(R.string.doc_passport, 180),
+    PATENTE(R.string.doc_driving_licence, 90),
+    TESSERA_SANITARIA(R.string.doc_health_card, 60, numberLabel = R.string.field_card_number),
+    PERMESSO_SOGGIORNO(R.string.doc_residence_permit, 90),
+    VISTO(R.string.doc_visa, 30),
+    TESSERA_FISCALE(R.string.doc_tax_card, 0),
+    TESSERA_ELETTORALE(R.string.doc_voter_card, 0),
+    CERTIFICATO_NASCITA(R.string.doc_birth_certificate, 0),
+    LIBRETTO(R.string.doc_registration, 0, true, R.string.field_registration_number, R.string.field_holder, R.string.field_first_registration, R.string.field_expiry),
+    ASSICURAZIONE(R.string.doc_insurance, 30, true, R.string.field_policy_number, R.string.field_insurer, R.string.field_start_date, R.string.field_expiry),
+    BOLLO(R.string.doc_road_tax, 30, true, R.string.field_payment_reference, R.string.field_region, R.string.field_paid_on, R.string.field_next_due),
+    REVISIONE(R.string.doc_inspection, 30, true, R.string.field_number, R.string.field_inspection_centre, R.string.field_last_inspection, R.string.field_next_inspection),
+    TAGLIANDO(R.string.doc_service, 30, true, R.string.field_km, R.string.field_garage, R.string.field_last_service, R.string.field_next_service),
+    ALTRO(R.string.doc_other, 60);
 
     /** Tipi da proporre per una persona o per un veicolo. */
     fun availableFor(vehicle: Boolean): Boolean = this == ALTRO || forVehicle == vehicle
@@ -148,8 +162,35 @@ val Document.docType: DocType get() = DocType.from(type)
 
 val Document.isArchived: Boolean get() = archivedAt != null
 
-fun Document.title(): String =
-    if (docType == DocType.ALTRO && customTitle.isNotBlank()) customTitle else docType.label
+fun Document.title(context: Context): String =
+    if (docType == DocType.ALTRO && customTitle.isNotBlank()) customTitle else context.getString(docType.label)
+
+/** Coppia etichetta/valore salvata in JSON (numeri personali e campi aggiuntivi). */
+data class Entry(val type: String, val label: String, val value: String)
+
+object EntryJson {
+    fun parse(json: String?): List<Entry> {
+        if (json.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(json)
+            (0 until array.length()).map { i ->
+                val o = array.getJSONObject(i)
+                Entry(o.optString("t", ""), o.optString("l", o.optString("k", "")), o.optString("v", ""))
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun write(entries: List<Entry>): String? {
+        val kept = entries.filter { it.value.isNotBlank() }
+        if (kept.isEmpty()) return null
+        val array = JSONArray()
+        kept.forEach { array.put(JSONObject().put("t", it.type).put("l", it.label).put("v", it.value.trim())) }
+        return array.toString()
+    }
+}
+
+val Person.extraIds: List<Entry> get() = EntryJson.parse(idNumbers)
+val Document.extras: List<Entry> get() = EntryJson.parse(extraFields)
 
 /** Da quanti giorni prima della scadenza il documento compare tra quelli "da rinnovare". */
 fun Document.soonDays(): Int = if (reminderDays > 0) maxOf(reminderDays, 30) else 60

@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.ddauriz97.documenti.R
+import androidx.compose.ui.res.stringResource
 import io.github.ddauriz97.documenti.share.ShareImage
 import kotlin.math.max
 import kotlin.math.min
@@ -82,7 +84,7 @@ fun RedactDialog(
                 .systemBarsPadding(),
         ) {
             Text(
-                "Trascina il dito sulle parti da coprire (${index + 1} di ${images.size})",
+                stringResource(R.string.redact_instructions, index + 1, images.size),
                 color = Color.White,
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
@@ -165,10 +167,10 @@ fun RedactDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = { if (index > 0) index-- else onCancel() }) {
-                    Text(if (index > 0) "Indietro" else "Annulla", color = Color.White)
+                    Text(stringResource(if (index > 0) R.string.back else R.string.cancel), color = Color.White)
                 }
                 IconButton(onClick = { if (current.isNotEmpty()) current.removeAt(current.lastIndex) }, enabled = current.isNotEmpty()) {
-                    Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Annulla l'ultima zona", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = stringResource(R.string.undo_last), tint = Color.White)
                 }
                 Button(
                     onClick = {
@@ -176,7 +178,7 @@ fun RedactDialog(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = RedactAccent, contentColor = Color.Black),
                 ) {
-                    Text(if (index < images.lastIndex) "Avanti" else "Fatto")
+                    Text(stringResource(if (index < images.lastIndex) R.string.next else R.string.done))
                 }
             }
         }

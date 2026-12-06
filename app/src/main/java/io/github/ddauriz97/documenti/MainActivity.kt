@@ -56,8 +56,8 @@ class MainActivity : FragmentActivity() {
     fun authenticate() {
         if (AppLock.authInProgress || AppLock.unlocked) return
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Sblocca Documenti")
-            .setSubtitle("Usa impronta, volto o il PIN del telefono")
+            .setTitle(getString(R.string.biometric_title))
+            .setSubtitle(getString(R.string.biometric_subtitle))
             .setAllowedAuthenticators(authenticators)
             .build()
         val prompt = BiometricPrompt(

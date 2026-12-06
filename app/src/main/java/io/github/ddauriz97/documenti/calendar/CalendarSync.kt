@@ -9,6 +9,7 @@ import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Reminders
 import androidx.core.content.ContextCompat
+import io.github.ddauriz97.documenti.R
 import io.github.ddauriz97.documenti.data.Document
 import io.github.ddauriz97.documenti.data.title
 import java.time.LocalDate
@@ -58,7 +59,7 @@ object CalendarSync {
             while (c.moveToNext()) {
                 result += CalendarInfo(
                     id = c.getLong(0),
-                    name = c.getString(1) ?: "Calendario",
+                    name = c.getString(1) ?: context.getString(R.string.settings_calendar),
                     account = c.getString(2) ?: "",
                     isGoogle = c.getString(3) == "com.google",
                     primary = c.getInt(4) == 1,
@@ -73,15 +74,20 @@ object CalendarSync {
         remove(context, document.calendarEvents)
         val expiry = document.expiryDate ?: return ""
         val today = LocalDate.now().toEpochDay()
-        val who = if (personName.isNotBlank()) " di $personName" else ""
+        val what = if (personName.isNotBlank()) {
+            context.getString(R.string.calendar_of, document.title(context), personName)
+        } else {
+            document.title(context)
+        }
+        val expiryText = io.github.ddauriz97.documenti.util.Dates.format(expiry)
         val ids = mutableListOf<Long>()
 
         val reminderDay = expiry - document.reminderDays
         if (document.reminderDays > 0 && reminderDay >= today) {
             insertEvent(
                 context, calendarId,
-                title = "Rinnovare: ${document.title()}$who",
-                description = "Il documento scade il ${LocalDate.ofEpochDay(expiry)}. Promemoria creato dall'app Documenti.",
+                title = context.getString(R.string.calendar_event_renew, what),
+                description = context.getString(R.string.calendar_desc_renew, expiryText),
                 day = reminderDay,
                 reminderMinutes = listOf(0),
             )?.let { ids += it }
@@ -89,8 +95,8 @@ object CalendarSync {
         if (expiry >= today) {
             insertEvent(
                 context, calendarId,
-                title = "Scade: ${document.title()}$who",
-                description = "Promemoria creato dall'app Documenti.",
+                title = context.getString(R.string.calendar_event_expiry, what),
+                description = context.getString(R.string.calendar_desc),
                 day = expiry,
                 reminderMinutes = listOf(0, 7 * 24 * 60),
             )?.let { ids += it }

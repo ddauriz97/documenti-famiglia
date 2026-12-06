@@ -53,6 +53,7 @@ object Sharing {
      * in pagina finché c'è spazio (fronte e retro di una tessera stanno insieme).
      */
     fun buildPdf(context: Context, entries: List<ShareEntry>, fileName: String): File {
+        val continued = context.getString(io.github.ddauriz97.documenti.R.string.pdf_continued)
         val pdf = PdfDocument()
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
@@ -91,7 +92,7 @@ object Sharing {
                     pdf.finishPage(page)
                     page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, ++pageNumber).create())
                     y = MARGIN + 14f
-                    page.canvas.drawText("$heading (segue)", MARGIN, y, titlePaint)
+                    page.canvas.drawText("$heading $continued", MARGIN, y, titlePaint)
                     y += 24f
                 }
                 val left = MARGIN + (boxW - w) / 2f
@@ -136,9 +137,9 @@ object Sharing {
         }
         intent.type = mimeType
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        intent.clipData = ClipData.newUri(context.contentResolver, "Documenti", uris.first()).apply {
+        intent.clipData = ClipData.newUri(context.contentResolver, "documents", uris.first()).apply {
             uris.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
-        context.startActivity(Intent.createChooser(intent, "Condividi documenti"))
+        context.startActivity(Intent.createChooser(intent, context.getString(io.github.ddauriz97.documenti.R.string.share_documents)))
     }
 }

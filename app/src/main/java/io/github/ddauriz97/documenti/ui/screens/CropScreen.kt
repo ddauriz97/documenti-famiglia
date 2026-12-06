@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import io.github.ddauriz97.documenti.R
+import androidx.compose.ui.res.stringResource
 import io.github.ddauriz97.documenti.util.Images
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,7 +98,7 @@ fun CropScreen(source: Bitmap, onCancel: () -> Unit, onConfirm: (Bitmap) -> Unit
             .systemBarsPadding(),
     ) {
         Text(
-            "Trascina i quattro angoli sui bordi del documento",
+            stringResource(R.string.crop_instructions),
             color = Color.White,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
@@ -229,13 +231,13 @@ fun CropScreen(source: Bitmap, onCancel: () -> Unit, onConfirm: (Bitmap) -> Unit
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onCancel, enabled = !working) { Text("Annulla", color = Color.White) }
+            TextButton(onClick = onCancel, enabled = !working) { Text(stringResource(R.string.cancel), color = Color.White) }
             Row {
                 IconButton(onClick = { bitmap = Images.rotate(bitmap, 90f) }, enabled = !working) {
-                    Icon(Icons.Outlined.RotateRight, contentDescription = "Ruota", tint = Color.White)
+                    Icon(Icons.Outlined.RotateRight, contentDescription = stringResource(R.string.rotate), tint = Color.White)
                 }
                 IconButton(onClick = { corners = fullCorners() }, enabled = !working) {
-                    Icon(Icons.Outlined.Fullscreen, contentDescription = "Usa tutta la foto", tint = Color.White)
+                    Icon(Icons.Outlined.Fullscreen, contentDescription = stringResource(R.string.use_whole_photo), tint = Color.White)
                 }
             }
             Button(
@@ -257,7 +259,7 @@ fun CropScreen(source: Bitmap, onCancel: () -> Unit, onConfirm: (Bitmap) -> Unit
                     Icon(Icons.Outlined.Check, contentDescription = null)
                 }
                 Spacer(Modifier.width(6.dp))
-                Text("Fatto")
+                Text(stringResource(R.string.done))
             }
         }
     }

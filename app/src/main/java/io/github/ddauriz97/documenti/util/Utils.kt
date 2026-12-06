@@ -21,13 +21,28 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.hypot
 
 object Dates {
-    private val longFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ITALIAN)
-    private val numericFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ITALIAN)
+    private val longFormat: DateTimeFormatter
+        get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
+
+    /** Formato numerico del Paese con l'anno a 4 cifre (es. 06/12/2026 o 12/6/2026). */
+    private val numericFormat: DateTimeFormatter
+        get() {
+            val locale = Locale.getDefault()
+            var pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+                FormatStyle.SHORT, null, IsoChronology.INSTANCE, locale,
+            )
+            if (!pattern.contains("yyyy")) pattern = pattern.replace(Regex("y+"), "yyyy")
+            pattern = pattern.replace(Regex("(?<!d)d(?!d)"), "dd").replace(Regex("(?<!M)M(?!M)"), "MM")
+            return DateTimeFormatter.ofPattern(pattern, locale)
+        }
 
     fun today(): Long = LocalDate.now().toEpochDay()
 
@@ -36,23 +51,23 @@ object Dates {
 
     fun formatNumeric(epochDay: Long?): String =
         epochDay?.let { LocalDate.ofEpochDay(it).format(numericFormat) } ?: ""
+
+    fun formatMillis(millis: Long?): String = millis?.let { format(Math.floorDiv(it, 86_400_000L)) } ?: ""
 }
 
 enum class ExpiryStatus { EXPIRED, SOON, OK }
 
-data class ExpiryInfo(val label: String, val status: ExpiryStatus, val daysLeft: Long)
+data class ExpiryInfo(val status: ExpiryStatus, val daysLeft: Long, val expiry: Long)
 
 fun expiryInfo(expiry: Long?, soonDays: Int): ExpiryInfo? {
     if (expiry == null) return null
     val left = expiry - Dates.today()
-    return when {
-        left < -1 -> ExpiryInfo("Scaduto da ${-left} giorni", ExpiryStatus.EXPIRED, left)
-        left == -1L -> ExpiryInfo("Scaduto ieri", ExpiryStatus.EXPIRED, left)
-        left == 0L -> ExpiryInfo("Scade oggi", ExpiryStatus.EXPIRED, left)
-        left == 1L -> ExpiryInfo("Scade domani", ExpiryStatus.SOON, left)
-        left <= soonDays -> ExpiryInfo("Scade tra $left giorni", ExpiryStatus.SOON, left)
-        else -> ExpiryInfo("Scade il ${Dates.format(expiry)}", ExpiryStatus.OK, left)
+    val status = when {
+        left <= 0 -> ExpiryStatus.EXPIRED
+        left <= soonDays -> ExpiryStatus.SOON
+        else -> ExpiryStatus.OK
     }
+    return ExpiryInfo(status, left, expiry)
 }
 
 object Clipboard {
@@ -68,7 +83,7 @@ object Clipboard {
         manager.setPrimaryClip(clip)
         // Da Android 13 il sistema mostra già una conferma.
         if (Build.VERSION.SDK_INT < 33) {
-            Toast.makeText(context, "$label copiato", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(io.github.ddauriz97.documenti.R.string.copied, label), Toast.LENGTH_SHORT).show()
         }
     }
 }

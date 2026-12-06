@@ -59,7 +59,7 @@ fun AppRoot(
                         is Screen.DocumentDetail -> DocumentDetailScreen(vm, screen.documentId)
                         is Screen.DocumentEdit -> DocumentEditScreen(vm, screen.documentId, screen.personId, screen.renewOf)
                         Screen.Settings -> SettingsScreen(vm)
-                        is Screen.PhotoViewer -> PhotoViewerScreen(vm, screen.photo)
+                        is Screen.PhotoViewer -> PhotoViewerScreen(vm, screen.photos, screen.start)
                         Screen.Travel -> TravelScreen(vm)
                         is Screen.PdfViewer -> PdfViewerScreen(vm, screen.file, screen.title)
                     }

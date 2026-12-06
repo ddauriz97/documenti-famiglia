@@ -50,7 +50,7 @@ class BackupManager(
         val attachments = db.attachments().getAll()
 
         val root = JSONObject()
-            .put("version", 2)
+            .put("version", 3)
             .put("createdAt", System.currentTimeMillis())
             .put("persons", JSONArray().apply { persons.forEach { put(it.toJson()) } })
             .put("documents", JSONArray().apply { documents.forEach { put(it.toJson()) } })
@@ -159,6 +159,7 @@ class BackupManager(
         .putOpt("emergencyPhone", emergencyPhone)
         .putOpt("healthNotes", healthNotes)
         .putOpt("plate", plate)
+        .putOpt("idNumbers", idNumbers)
 
     private fun JSONObject.toPerson() = Person(
         id = getLong("id"),
@@ -183,6 +184,7 @@ class BackupManager(
         emergencyPhone = optText("emergencyPhone"),
         healthNotes = optText("healthNotes"),
         plate = optText("plate"),
+        idNumbers = optText("idNumbers"),
     )
 
     private fun Document.toJson(): JSONObject {
@@ -199,6 +201,8 @@ class BackupManager(
             .putOpt("issueDate", issueDate)
             .putOpt("expiryDate", expiryDate)
             .putOpt("archivedAt", archivedAt)
+            .putOpt("country", country)
+            .putOpt("extraFields", extraFields)
         frontPhoto?.let { files.load(it) }?.let { obj.put("front", Base64.encodeToString(it, Base64.NO_WRAP)) }
         backPhoto?.let { files.load(it) }?.let { obj.put("back", Base64.encodeToString(it, Base64.NO_WRAP)) }
         return obj
@@ -217,6 +221,8 @@ class BackupManager(
         notes = optString("notes", ""),
         createdAt = optLong("createdAt", System.currentTimeMillis()),
         archivedAt = optNullableLong("archivedAt"),
+        country = optText("country"),
+        extraFields = optText("extraFields"),
     )
 
     private fun Attachment.toJson(): JSONObject? {

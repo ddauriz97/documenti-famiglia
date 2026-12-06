@@ -17,7 +17,10 @@ import io.github.ddauriz97.documenti.data.Attachment
 import io.github.ddauriz97.documenti.data.Document
 import io.github.ddauriz97.documenti.data.Person
 import io.github.ddauriz97.documenti.data.PhotoStore
+import io.github.ddauriz97.documenti.R
+import io.github.ddauriz97.documenti.data.extras
 import io.github.ddauriz97.documenti.data.title
+import io.github.ddauriz97.documenti.ids.NationalNames
 import io.github.ddauriz97.documenti.fiscal.Barcode
 import io.github.ddauriz97.documenti.share.ShareEntry
 import io.github.ddauriz97.documenti.share.ShareImage
@@ -43,9 +46,12 @@ sealed interface Screen {
     data class DocumentEdit(val documentId: Long?, val personId: Long, val renewOf: Long? = null) : Screen
     data object Settings : Screen
     data object Travel : Screen
-    data class PhotoViewer(val photo: String) : Screen
+    data class PhotoViewer(val photos: List<String>, val start: Int = 0) : Screen
     data class PdfViewer(val file: String, val title: String) : Screen
 }
+
+class InvalidPdfException : Exception()
+class PdfTooLargeException : Exception()
 
 /** Allegato in modifica: [id] = 0 se non ancora salvato. */
 data class AttachmentDraft(val id: Long, val type: String, val file: String, val label: String)
@@ -210,12 +216,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runCatching {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 ?: error("File non leggibile")
-            require(bytes.size >= 5 && String(bytes, 0, 5) == "%PDF-") { "Non è un PDF" }
-            require(bytes.size <= 25 * 1024 * 1024) { "PDF troppo grande (massimo 25 MB)" }
+            if (bytes.size < 5 || String(bytes, 0, 5) != "%PDF-") throw InvalidPdfException()
+            if (bytes.size > 25 * 1024 * 1024) throw PdfTooLargeException()
             val label = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
                 ?.removeSuffix(".pdf")?.removeSuffix(".PDF")
-                ?: "Documento PDF"
+                ?: context.getString(R.string.pdf_document)
             files.save(bytes) to label
         }
     }
@@ -256,9 +262,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             documents.map { doc ->
                 val images = mutableListOf<ShareImage>()
                 doc.frontPhoto?.let { files.load(it) }?.let { Images.decodeSampled(it, 1600) }
-                    ?.let { images += ShareImage("fronte", it) }
+                    ?.let { images += ShareImage(context.getString(R.string.label_front), it) }
                 doc.backPhoto?.let { files.load(it) }?.let { Images.decodeSampled(it, 1600) }
-                    ?.let { images += ShareImage("retro", it) }
+                    ?.let { images += ShareImage(context.getString(R.string.label_back), it) }
                 allAttachments.filter { it.documentId == doc.id }.forEach { a ->
                     val data = files.load(a.file) ?: return@forEach
                     if (a.type == ATTACHMENT_PDF) {
@@ -266,24 +272,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         try {
                             temp.writeBytes(data)
                             PdfPages.render(temp).forEachIndexed { i, page ->
-                                images += ShareImage("${a.label.ifBlank { "allegato" }} pagina ${i + 1}", page)
+                                images += ShareImage(
+                                    context.getString(
+                                        R.string.label_attachment_page,
+                                        a.label.ifBlank { context.getString(R.string.label_attachment) },
+                                        i + 1,
+                                    ),
+                                    page,
+                                )
                             }
                         } finally {
                             temp.delete()
                         }
                     } else {
-                        Images.decodeSampled(data, 1600)?.let { images += ShareImage(a.label.ifBlank { "pagina" }, it) }
+                        Images.decodeSampled(data, 1600)?.let {
+                            images += ShareImage(a.label.ifBlank { context.getString(R.string.label_page) }, it)
+                        }
                     }
                 }
                 ShareEntry(
-                    title = doc.title(),
+                    title = doc.title(context),
                     personName = personName(doc.personId),
                     images = images,
                     details = buildList {
-                        if (doc.number.isNotBlank()) add("Numero: ${doc.number}")
-                        if (doc.issuedBy.isNotBlank()) add("Rilasciato da: ${doc.issuedBy}")
-                        if (doc.issueDate != null) add("Rilascio: ${Dates.formatNumeric(doc.issueDate)}")
-                        if (doc.expiryDate != null) add("Scadenza: ${Dates.formatNumeric(doc.expiryDate)}")
+                        if (doc.number.isNotBlank()) add(context.getString(R.string.detail_number, doc.number))
+                        if (doc.issuedBy.isNotBlank()) add(context.getString(R.string.detail_issued_by, doc.issuedBy))
+                        if (doc.issueDate != null) add(context.getString(R.string.detail_issue, Dates.formatNumeric(doc.issueDate)))
+                        if (doc.expiryDate != null) add(context.getString(R.string.detail_expiry, Dates.formatNumeric(doc.expiryDate)))
+                        doc.extras.forEach { e ->
+                            val label = e.type.takeIf { it.startsWith("@") }
+                                ?.let { NationalNames.presetLabelRes(it) }?.let { context.getString(it) } ?: e.label
+                            add("$label: ${e.value}")
+                        }
                     },
                 )
             }
@@ -319,8 +339,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val people = processed.map { it.personName }.distinct()
                     val name = when {
                         processed.size == 1 -> "${processed[0].title} ${processed[0].personName}"
-                        people.size == 1 -> "Documenti ${people[0]}"
-                        else -> "Documenti"
+                        people.size == 1 -> context.getString(R.string.file_documents_of, people[0])
+                        else -> context.getString(R.string.file_documents)
                     }
                     listOf(Sharing.buildPdf(context, processed, name)) to "application/pdf"
                 } else {

@@ -23,10 +23,10 @@ object Notifications {
     fun createChannel(context: Context) {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Scadenze documenti",
+            context.getString(R.string.notif_channel),
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Avvisi quando un documento sta per scadere"
+            description = context.getString(R.string.notif_channel_desc)
             lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -41,17 +41,23 @@ object Notifications {
             return
         }
 
-        val title = when {
-            daysLeft < 0 -> "Documento scaduto"
-            daysLeft == 0L -> "Documento in scadenza oggi"
-            else -> "Documento in scadenza"
+        val title = context.getString(
+            when {
+                daysLeft < 0 -> R.string.notif_title_expired
+                daysLeft == 0L -> R.string.notif_title_today
+                else -> R.string.notif_title_soon
+            },
+        )
+        val what = if (personName.isNotBlank()) {
+            context.getString(R.string.calendar_of, document.title(context), personName)
+        } else {
+            document.title(context)
         }
-        val owner = if (personName.isNotBlank()) " di $personName" else ""
-        val text = document.title() + owner + when {
-            daysLeft < 0 -> " è scaduto"
-            daysLeft == 0L -> " scade oggi"
-            daysLeft == 1L -> " scade domani"
-            else -> " scade tra $daysLeft giorni"
+        val text = when {
+            daysLeft < 0 -> context.getString(R.string.notif_text_expired, what)
+            daysLeft == 0L -> context.getString(R.string.notif_text_today, what)
+            daysLeft == 1L -> context.getString(R.string.notif_text_tomorrow, what)
+            else -> context.resources.getQuantityString(R.plurals.notif_text_days, daysLeft.toInt(), what, daysLeft.toInt())
         }
 
         val intent = Intent(context, MainActivity::class.java)
@@ -61,8 +67,8 @@ object Notifications {
         // Sulla schermata di blocco si vede solo un testo generico, senza nomi.
         val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Documenti")
-            .setContentText("Un documento richiede attenzione")
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.notif_public_text))
             .build()
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

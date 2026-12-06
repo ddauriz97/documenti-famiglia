@@ -28,7 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import io.github.ddauriz97.documenti.R
 import androidx.compose.ui.unit.dp
 import io.github.ddauriz97.documenti.util.findActivity
 
@@ -61,11 +63,11 @@ fun LockScreen(canAuthenticate: Boolean, onUnlock: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(24.dp))
-            Text("Documenti di famiglia", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
             if (canAuthenticate) {
                 Text(
-                    "I documenti sono cifrati e restano solo su questo telefono.",
+                    stringResource(R.string.lock_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -74,19 +76,18 @@ fun LockScreen(canAuthenticate: Boolean, onUnlock: () -> Unit) {
                 Button(onClick = onUnlock) {
                     Icon(Icons.Outlined.Fingerprint, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Sblocca")
+                    Text(stringResource(R.string.unlock))
                 }
             } else {
                 Text(
-                    "Per proteggere i documenti serve un blocco schermo sul telefono " +
-                        "(PIN, sequenza, impronta o volto). Impostalo e poi torna qui.",
+                    stringResource(R.string.lock_need_screen_lock),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(32.dp))
                 Button(onClick = { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }) {
-                    Text("Apri le impostazioni")
+                    Text(stringResource(R.string.open_settings))
                 }
             }
         }

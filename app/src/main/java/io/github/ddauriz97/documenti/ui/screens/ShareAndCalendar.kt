@@ -46,7 +46,8 @@ import androidx.compose.ui.unit.dp
 import io.github.ddauriz97.documenti.calendar.CalendarInfo
 import io.github.ddauriz97.documenti.calendar.CalendarSync
 import io.github.ddauriz97.documenti.data.Document
-import io.github.ddauriz97.documenti.data.title
+import io.github.ddauriz97.documenti.R
+import androidx.compose.ui.res.stringResource
 import io.github.ddauriz97.documenti.security.AppLock
 import io.github.ddauriz97.documenti.share.Sharing
 import io.github.ddauriz97.documenti.ui.AppViewModel
@@ -76,6 +77,10 @@ fun ShareDialog(
     var redactContent by remember { mutableStateOf<List<ShareEntry>?>(null) }
     val chosen = documents.filter { it.id in selected }
 
+    val noImages = stringResource(R.string.share_no_images)
+    val failed = stringResource(R.string.share_failed)
+    val readFailed = stringResource(R.string.share_read_failed)
+
     fun watermarkText(): String? {
         val text = watermark.trim()
         if (text.isBlank()) return null
@@ -94,7 +99,7 @@ fun ShareDialog(
             }.onFailure {
                 Toast.makeText(
                     context,
-                    if (!asPdf) "I documenti scelti non hanno immagini da condividere" else "Non è stato possibile preparare i file",
+                    if (!asPdf) noImages else failed,
                     Toast.LENGTH_SHORT,
                 ).show()
             }
@@ -115,11 +120,15 @@ fun ShareDialog(
 
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
-        title = { Text(if (documents.size == 1) "Condividi ${documents[0].title()}" else "Condividi documenti") },
+        title = {
+            Text(
+                if (documents.size == 1) stringResource(R.string.share_title_one, docTitle(documents[0])) else stringResource(R.string.share_title_many),
+            )
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (documents.size > 1) {
-                    Text("Documenti", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.share_documents_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     documents.forEach { doc ->
                         val checked = doc.id in selected
                         Row(
@@ -134,7 +143,7 @@ fun ShareDialog(
                             Checkbox(checked = checked, onCheckedChange = null)
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(doc.title(), style = MaterialTheme.typography.bodyLarge)
+                                Text(docTitle(doc), style = MaterialTheme.typography.bodyLarge)
                                 val name = names[doc.personId].orEmpty()
                                 if (name.isNotBlank()) {
                                     Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -144,26 +153,26 @@ fun ShareDialog(
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 }
-                Text("Formato", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                FormatOption("Un unico PDF", "Fronte e retro sulla stessa pagina, pagine e allegati a seguire", asPdf) { asPdf = true }
-                FormatOption("Immagini separate", "Una foto per ogni facciata o pagina", !asPdf) { asPdf = false }
+                Text(stringResource(R.string.share_format), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                FormatOption(stringResource(R.string.share_pdf), stringResource(R.string.share_pdf_desc), asPdf) { asPdf = true }
+                FormatOption(stringResource(R.string.share_images), stringResource(R.string.share_images_desc), !asPdf) { asPdf = false }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Protezione", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.share_protection), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = watermark,
                     onValueChange = { watermark = it.take(60) },
-                    label = { Text("Filigrana (consigliata)") },
-                    placeholder = { Text("Es. Copia per check-in Hotel Roma") },
-                    supportingText = { Text("Scritta in trasparenza su ogni immagine: la copia non si potrà riusare per altro.") },
+                    label = { Text(stringResource(R.string.watermark)) },
+                    placeholder = { Text(stringResource(R.string.watermark_hint)) },
+                    supportingText = { Text(stringResource(R.string.watermark_desc)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (watermark.isNotBlank()) {
-                    CheckRow("Aggiungi la data di oggi", addDate) { addDate = it }
+                    CheckRow(stringResource(R.string.watermark_date), addDate) { addDate = it }
                 }
-                CheckRow("Oscura alcune parti prima di inviare", redact) { redact = it }
+                CheckRow(stringResource(R.string.redact_option), redact) { redact = it }
             }
         },
         confirmButton = {
@@ -177,13 +186,23 @@ fun ShareDialog(
                         loaded.onSuccess { content ->
                             if (redact && content.any { it.images.isNotEmpty() }) redactContent = content else finish(content, emptyList())
                         }.onFailure {
-                            Toast.makeText(context, "Non è stato possibile leggere i documenti", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, readFailed, Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
-            ) { Text(if (working) "Preparo…" else if (redact) "Avanti" else "Condividi") }
+            ) {
+                Text(
+                    stringResource(
+                        when {
+                            working -> R.string.preparing
+                            redact -> R.string.next
+                            else -> R.string.share
+                        },
+                    ),
+                )
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text("Annulla") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -235,11 +254,7 @@ fun rememberCalendarRequest(alwaysAsk: Boolean = false, onReady: (Long) -> Unit)
         val calendars = CalendarSync.calendars(context)
         val saved = CalendarSync.savedCalendarId(context)
         when {
-            calendars.isEmpty() -> Toast.makeText(
-                context,
-                "Nessun calendario trovato. Apri Google Calendar almeno una volta e riprova.",
-                Toast.LENGTH_LONG,
-            ).show()
+            calendars.isEmpty() -> Toast.makeText(context, context.getString(R.string.calendar_none_found), Toast.LENGTH_LONG).show()
             !alwaysAsk && saved != null && calendars.any { it.id == saved } -> currentOnReady(saved)
             calendars.size == 1 && !alwaysAsk -> {
                 CalendarSync.saveCalendarId(context, calendars[0].id)
@@ -253,7 +268,7 @@ fun rememberCalendarRequest(alwaysAsk: Boolean = false, onReady: (Long) -> Unit)
         if (result.values.all { it }) {
             proceed()
         } else {
-            Toast.makeText(context, "Senza il permesso al calendario non posso aggiungere le scadenze", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.calendar_permission_needed), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -261,7 +276,7 @@ fun rememberCalendarRequest(alwaysAsk: Boolean = false, onReady: (Long) -> Unit)
         val saved = CalendarSync.savedCalendarId(context)
         AlertDialog(
             onDismissRequest = { choices = null },
-            title = { Text("In quale calendario?") },
+            title = { Text(stringResource(R.string.calendar_choose)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     list.forEach { cal ->
@@ -289,7 +304,7 @@ fun rememberCalendarRequest(alwaysAsk: Boolean = false, onReady: (Long) -> Unit)
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { choices = null }) { Text("Annulla") } },
+            dismissButton = { TextButton(onClick = { choices = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 

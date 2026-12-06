@@ -1,6 +1,9 @@
 package io.github.ddauriz97.documenti.ui.screens
 
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -14,13 +17,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
@@ -30,6 +38,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,16 +63,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ddauriz97.documenti.R
 import io.github.ddauriz97.documenti.backup.AutoBackup
 import io.github.ddauriz97.documenti.backup.InvalidBackupException
 import io.github.ddauriz97.documenti.backup.WrongPasswordException
 import io.github.ddauriz97.documenti.calendar.CalendarSync
 import io.github.ddauriz97.documenti.security.AppLock
+import io.github.ddauriz97.documenti.settings.AppSettings
+import io.github.ddauriz97.documenti.settings.ThemeMode
 import io.github.ddauriz97.documenti.ui.AppViewModel
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -73,11 +88,14 @@ fun SettingsScreen(vm: AppViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val theme by AppSettings.theme.collectAsStateWithLifecycle()
+    val home by AppSettings.country.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }
     var exportPassword by remember { mutableStateOf<CharArray?>(null) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showRestoreWarning by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    val res = context.resources
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -91,8 +109,8 @@ fun SettingsScreen(vm: AppViewModel) {
             busy = false
             snackbar.showSnackbar(
                 result.fold(
-                    onSuccess = { "Backup salvato ($it documenti)" },
-                    onFailure = { "Non è stato possibile salvare il backup" },
+                    onSuccess = { res.getQuantityString(R.plurals.backup_saved, it, it) },
+                    onFailure = { context.getString(R.string.backup_save_failed) },
                 ),
             )
         }
@@ -120,7 +138,11 @@ fun SettingsScreen(vm: AppViewModel) {
             busy = false
             scope.launch {
                 snackbar.showSnackbar(
-                    if (count > 0) "Scadenze aggiunte al calendario ($count documenti)" else "Nessuna scadenza futura da aggiungere",
+                    if (count > 0) {
+                        res.getQuantityString(R.plurals.calendar_added_count, count, count)
+                    } else {
+                        context.getString(R.string.calendar_nothing_future)
+                    },
                 )
             }
         }
@@ -132,16 +154,18 @@ fun SettingsScreen(vm: AppViewModel) {
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
     }
+    val cardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    val cardShape = RoundedCornerShape(20.dp)
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text("Impostazioni") },
+                    title = { Text(stringResource(R.string.settings_title)) },
                     navigationIcon = {
                         IconButton(onClick = vm::back) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     },
                 )
@@ -157,102 +181,123 @@ fun SettingsScreen(vm: AppViewModel) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SectionTitle("Backup")
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(16.dp)) {
+            SectionTitle(stringResource(R.string.settings_appearance))
+            Card(shape = cardShape, colors = cardColors) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeChip(stringResource(R.string.theme_system), Icons.Outlined.BrightnessAuto, theme == ThemeMode.SYSTEM) {
+                            AppSettings.setTheme(context, ThemeMode.SYSTEM)
+                        }
+                        ThemeChip(stringResource(R.string.theme_light), Icons.Outlined.LightMode, theme == ThemeMode.LIGHT) {
+                            AppSettings.setTheme(context, ThemeMode.LIGHT)
+                        }
+                        ThemeChip(stringResource(R.string.theme_dark), Icons.Outlined.DarkMode, theme == ThemeMode.DARK) {
+                            AppSettings.setTheme(context, ThemeMode.DARK)
+                        }
+                    }
+                    CountryField(stringResource(R.string.settings_country), home, home, { AppSettings.setCountry(context, it) })
                     Text(
-                        "I documenti esistono solo su questo telefono. Se lo perdi o disinstalli l'app, " +
-                            "si perdono anche loro. Salva ogni tanto un backup cifrato e conservalo in un posto sicuro " +
-                            "(una chiavetta, il computer, il cloud che preferisci): senza la password nessuno può aprirlo.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        stringResource(R.string.settings_country_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        OutlinedButton(
+                            onClick = {
+                                AppLock.externalActivity = true
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Outlined.Language, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.settings_language))
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.settings_language_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            SectionTitle(stringResource(R.string.settings_backup))
+            Card(shape = cardShape, colors = cardColors) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.backup_text), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = { showExportDialog = true },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    Button(onClick = { showExportDialog = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.Backup, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Salva backup cifrato")
+                        Text(stringResource(R.string.backup_save))
                     }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { showRestoreWarning = true },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    OutlinedButton(onClick = { showRestoreWarning = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.Restore, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Ripristina da backup")
+                        Text(stringResource(R.string.backup_restore))
                     }
                 }
             }
 
-            SectionTitle("Backup automatico")
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            SectionTitle(stringResource(R.string.auto_backup_title))
+            Card(shape = cardShape, colors = cardColors) {
                 Column(Modifier.padding(16.dp)) {
                     if (autoEnabled) {
                         Text(
-                            "Ogni settimana salvo un backup cifrato nella cartella \"${autoFolder ?: "scelta"}\" " +
-                                "e tengo gli ultimi 4.",
+                            stringResource(R.string.auto_backup_on, autoFolder ?: stringResource(R.string.auto_folder_default)),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             when {
-                                autoError != null -> "Ultimo tentativo non riuscito: $autoError"
-                                autoLast != null -> "Ultimo backup: " + java.text.DateFormat.getDateTimeInstance(
-                                    java.text.DateFormat.MEDIUM,
-                                    java.text.DateFormat.SHORT,
-                                    java.util.Locale.ITALIAN,
-                                ).format(java.util.Date(autoLast))
-                                else -> "Primo backup in corso…"
+                                autoError != null -> stringResource(R.string.auto_backup_error, autoError)
+                                autoLast != null -> stringResource(
+                                    R.string.auto_backup_last,
+                                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                                        .format(java.util.Date(autoLast)),
+                                )
+                                else -> stringResource(R.string.auto_backup_first)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (autoError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(16.dp))
+                        val started = stringResource(R.string.auto_backup_started)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
                                 AutoBackup.runNow(context)
-                                scope.launch { snackbar.showSnackbar("Backup avviato") }
-                            }, modifier = Modifier.weight(1f)) { Text("Fallo ora") }
+                                scope.launch { snackbar.showSnackbar(started) }
+                            }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.auto_backup_now)) }
                             OutlinedButton(onClick = {
                                 AutoBackup.disable(context)
                                 autoRefresh++
-                            }, modifier = Modifier.weight(1f)) { Text("Disattiva") }
+                            }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.auto_backup_disable)) }
                         }
                     } else {
-                        Text(
-                            "Scegli una cartella del telefono (meglio se sincronizzata con il tuo cloud o un computer) " +
-                                "e una password: ogni settimana ci salvo un backup cifrato, senza che tu debba ricordartelo.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        Text(stringResource(R.string.auto_backup_off_text), style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(16.dp))
                         Button(onClick = {
                             AppLock.externalActivity = true
                             folderLauncher.launch(null)
                         }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                            Text("Attiva backup automatico")
+                            Text(stringResource(R.string.auto_backup_enable))
                         }
                     }
                 }
             }
 
-            SectionTitle("Calendario")
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            SectionTitle(stringResource(R.string.settings_calendar))
+            Card(shape = cardShape, colors = cardColors) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(
-                        "Le scadenze possono essere copiate nel calendario del telefono (per esempio Google Calendar): " +
-                            "un evento \"Rinnovare\" nel giorno del promemoria scelto e uno nel giorno della scadenza. " +
-                            "Nel calendario finiscono solo il tipo di documento e il nome, mai i numeri.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (calendarName != null) {
+                    Text(stringResource(R.string.calendar_text), style = MaterialTheme.typography.bodyMedium)
+                    calendarName?.let {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Calendario scelto: $calendarName",
+                            stringResource(R.string.calendar_chosen, it),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -261,30 +306,29 @@ fun SettingsScreen(vm: AppViewModel) {
                     Button(onClick = addAll, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.Event, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Aggiungi tutte le scadenze")
+                        Text(stringResource(R.string.calendar_add_all))
                     }
                     if (calendarName != null) {
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = changeCalendar, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                            Text("Cambia calendario")
+                            Text(stringResource(R.string.calendar_change))
                         }
                     }
                 }
             }
 
-            SectionTitle("Privacy")
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            SectionTitle(stringResource(R.string.settings_privacy))
+            Card(shape = cardShape, colors = cardColors) {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    PrivacyRow(Icons.Outlined.CloudOff, "Nessun accesso a internet", "L'app non ha il permesso di collegarsi alla rete: nessun dato può uscire dal telefono.")
-                    PrivacyRow(Icons.Outlined.Shield, "Tutto cifrato", "Database e foto sono cifrati con una chiave custodita nel chip di sicurezza del telefono.")
-                    PrivacyRow(Icons.Outlined.ScreenLockPortrait, "Niente screenshot", "Schermate e anteprime nelle app recenti sono bloccate.")
-                    PrivacyRow(Icons.Outlined.Lock, "Blocco automatico", "Dopo 30 secondi fuori dall'app serve di nuovo lo sblocco.")
+                    PrivacyRow(Icons.Outlined.CloudOff, stringResource(R.string.privacy_offline_title), stringResource(R.string.privacy_offline_text))
+                    PrivacyRow(Icons.Outlined.Shield, stringResource(R.string.privacy_encrypted_title), stringResource(R.string.privacy_encrypted_text))
+                    PrivacyRow(Icons.Outlined.ScreenLockPortrait, stringResource(R.string.privacy_screenshots_title), stringResource(R.string.privacy_screenshots_text))
+                    PrivacyRow(Icons.Outlined.Lock, stringResource(R.string.privacy_autolock_title), stringResource(R.string.privacy_autolock_text))
                 }
             }
 
             Text(
-                "Documenti di famiglia $version · open source, licenza GPLv3\n" +
-                    "Le copie dei documenti non hanno valore legale: servono come promemoria e per compilare moduli.",
+                stringResource(R.string.about_text, version),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -294,23 +338,25 @@ fun SettingsScreen(vm: AppViewModel) {
 
     if (showExportDialog) {
         PasswordDialog(
-            title = "Password del backup",
-            message = "Scegli una password di almeno 8 caratteri. Annotala: senza di lei il backup non si può aprire.",
+            title = stringResource(R.string.backup_password_title),
+            message = stringResource(R.string.backup_password_new),
             confirmTwice = true,
             onDismiss = { showExportDialog = false },
             onConfirm = { password ->
                 showExportDialog = false
                 exportPassword = password
                 AppLock.externalActivity = true
-                exportLauncher.launch("documenti-backup-${LocalDate.now()}.docfam")
+                exportLauncher.launch("documents-backup-${LocalDate.now()}.docfam")
             },
         )
     }
 
     pendingFolder?.let { folder ->
+        val enabledMessage = stringResource(R.string.auto_backup_enabled)
+        val folderError = stringResource(R.string.auto_backup_folder_error)
         PasswordDialog(
-            title = "Password dei backup automatici",
-            message = "Scegli una password di almeno 8 caratteri e annotala: servirà per ripristinare i backup.",
+            title = stringResource(R.string.auto_backup_password_title),
+            message = stringResource(R.string.auto_backup_password_text),
             confirmTwice = true,
             onDismiss = { pendingFolder = null },
             onConfirm = { password ->
@@ -318,9 +364,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 val ok = runCatching { AutoBackup.enable(context, folder, password) }.isSuccess
                 password.fill('\u0000')
                 autoRefresh++
-                scope.launch {
-                    snackbar.showSnackbar(if (ok) "Backup automatico attivato" else "Non posso usare questa cartella, scegline un'altra")
-                }
+                scope.launch { snackbar.showSnackbar(if (ok) enabledMessage else folderError) }
             },
         )
     }
@@ -328,23 +372,23 @@ fun SettingsScreen(vm: AppViewModel) {
     if (showRestoreWarning) {
         AlertDialog(
             onDismissRequest = { showRestoreWarning = false },
-            title = { Text("Ripristinare un backup?") },
-            text = { Text("Tutti i dati presenti ora nell'app verranno sostituiti con quelli del backup.") },
+            title = { Text(stringResource(R.string.restore_title)) },
+            text = { Text(stringResource(R.string.restore_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     showRestoreWarning = false
                     AppLock.externalActivity = true
                     importLauncher.launch(arrayOf("*/*"))
-                }) { Text("Scegli il file") }
+                }) { Text(stringResource(R.string.choose_file)) }
             },
-            dismissButton = { TextButton(onClick = { showRestoreWarning = false }) { Text("Annulla") } },
+            dismissButton = { TextButton(onClick = { showRestoreWarning = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
     restoreUri?.let { uri ->
         PasswordDialog(
-            title = "Password del backup",
-            message = "Inserisci la password scelta quando hai salvato il backup.",
+            title = stringResource(R.string.backup_password_title),
+            message = stringResource(R.string.backup_password_restore),
             confirmTwice = false,
             onDismiss = { restoreUri = null },
             onConfirm = { password ->
@@ -355,13 +399,15 @@ fun SettingsScreen(vm: AppViewModel) {
                     busy = false
                     snackbar.showSnackbar(
                         result.fold(
-                            onSuccess = { "Ripristino completato ($it documenti)" },
+                            onSuccess = { res.getQuantityString(R.plurals.restore_done, it, it) },
                             onFailure = {
-                                when (it) {
-                                    is WrongPasswordException -> "Password errata"
-                                    is InvalidBackupException -> "Il file scelto non è un backup valido"
-                                    else -> "Non è stato possibile ripristinare il backup"
-                                }
+                                context.getString(
+                                    when (it) {
+                                        is WrongPasswordException -> R.string.wrong_password
+                                        is InvalidBackupException -> R.string.invalid_backup
+                                        else -> R.string.restore_failed
+                                    },
+                                )
                             },
                         ),
                     )
@@ -369,6 +415,16 @@ fun SettingsScreen(vm: AppViewModel) {
             },
         )
     }
+}
+
+@Composable
+private fun ThemeChip(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+    )
 }
 
 private fun currentCalendarName(context: android.content.Context): String? {
@@ -411,7 +467,7 @@ private fun PasswordDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text(stringResource(R.string.password)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -421,10 +477,10 @@ private fun PasswordDialog(
                     OutlinedTextField(
                         value = repeat,
                         onValueChange = { repeat = it },
-                        label = { Text("Ripeti la password") },
+                        label = { Text(stringResource(R.string.password_repeat)) },
                         singleLine = true,
                         isError = mismatch,
-                        supportingText = { if (mismatch) Text("Le password non coincidono") },
+                        supportingText = { if (mismatch) Text(stringResource(R.string.password_mismatch)) },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
@@ -433,8 +489,8 @@ private fun PasswordDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(password.toCharArray()) }, enabled = valid) { Text("Continua") }
+            TextButton(onClick = { onConfirm(password.toCharArray()) }, enabled = valid) { Text(stringResource(R.string.continue_)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

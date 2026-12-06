@@ -12,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import io.github.ddauriz97.documenti.R
 import io.github.ddauriz97.documenti.data.AppDatabase
 import io.github.ddauriz97.documenti.data.PhotoStore
 import io.github.ddauriz97.documenti.security.KeyManager
@@ -94,12 +95,12 @@ object AutoBackup {
         } ?: return false
         return try {
             val folder = DocumentFile.fromTreeUri(context, folderUri)
-                ?: throw IllegalStateException("Cartella non disponibile")
-            if (!folder.canWrite()) throw IllegalStateException("Non posso scrivere nella cartella scelta")
+                ?: throw IllegalStateException(context.getString(R.string.auto_err_folder))
+            if (!folder.canWrite()) throw IllegalStateException(context.getString(R.string.auto_err_write))
             val name = "$PREFIX${LocalDate.now()}.docfam"
             folder.findFile(name)?.delete()
             val file = folder.createFile("application/octet-stream", name)
-                ?: throw IllegalStateException("Non posso creare il file")
+                ?: throw IllegalStateException(context.getString(R.string.auto_err_create))
             val db = AppDatabase.get(context)
             BackupManager(context, db, PhotoStore(context)).export(file.uri, password)
             folder.listFiles()
@@ -110,7 +111,7 @@ object AutoBackup {
             p.edit().putLong(KEY_LAST, System.currentTimeMillis()).remove(KEY_ERROR).apply()
             true
         } catch (e: Exception) {
-            p.edit().putString(KEY_ERROR, e.message ?: "Errore sconosciuto").apply()
+            p.edit().putString(KEY_ERROR, e.message ?: e.javaClass.simpleName).apply()
             false
         } finally {
             password.fill('\u0000')

@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,10 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.CameraAlt
@@ -68,25 +71,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ddauriz97.documenti.R
 import io.github.ddauriz97.documenti.data.ATTACHMENT_PDF
 import io.github.ddauriz97.documenti.data.ATTACHMENT_PHOTO
 import io.github.ddauriz97.documenti.data.Attachment
 import io.github.ddauriz97.documenti.data.DocType
 import io.github.ddauriz97.documenti.data.Document
+import io.github.ddauriz97.documenti.data.Entry
+import io.github.ddauriz97.documenti.data.EntryJson
 import io.github.ddauriz97.documenti.data.docType
+import io.github.ddauriz97.documenti.data.extras
 import io.github.ddauriz97.documenti.data.isArchived
 import io.github.ddauriz97.documenti.data.isVehicle
-import io.github.ddauriz97.documenti.data.title
+import io.github.ddauriz97.documenti.ids.Countries
+import io.github.ddauriz97.documenti.ids.NationalNames
 import io.github.ddauriz97.documenti.security.AppLock
+import io.github.ddauriz97.documenti.settings.AppSettings
 import io.github.ddauriz97.documenti.ui.AppViewModel
 import io.github.ddauriz97.documenti.ui.AttachmentDraft
+import io.github.ddauriz97.documenti.ui.InvalidPdfException
+import io.github.ddauriz97.documenti.ui.PdfTooLargeException
 import io.github.ddauriz97.documenti.ui.Screen
 import io.github.ddauriz97.documenti.util.Dates
 import kotlinx.coroutines.launch
+
+/** Etichetta di un campo aggiuntivo: tradotta se è uno dei campi suggeriti. */
+@Composable
+private fun extraLabel(entry: Entry): String =
+    NationalNames.presetLabelRes(entry.type)?.let { stringResource(it) } ?: entry.label
 
 // ---------- Dettaglio ----------
 
@@ -96,20 +113,23 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
     val documents by vm.documents.collectAsStateWithLifecycle()
     val persons by vm.persons.collectAsStateWithLifecycle()
     val attachments by vm.attachments.collectAsStateWithLifecycle()
+    val home by AppSettings.country.collectAsStateWithLifecycle()
     val doc = documents?.firstOrNull { it.id == documentId } ?: return
     val person = persons?.firstOrNull { it.id == doc.personId }
     val attached = attachments.orEmpty().filter { it.documentId == doc.id }
     val type = doc.docType
+    val title = docTitle(doc)
+    val country = doc.country ?: home
+    val nationalName = NationalNames.get(type, country)
+    val photoList = listOfNotNull(doc.frontPhoto, doc.backPhoto) + attached.filter { it.type == ATTACHMENT_PHOTO }.map { it.file }
     var confirmDelete by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val addedMessage = stringResource(R.string.calendar_added)
+    val nothingMessage = stringResource(R.string.calendar_nothing)
     val requestCalendar = rememberCalendarRequest { calendarId ->
         vm.addToCalendar(doc, calendarId) { ok ->
-            Toast.makeText(
-                context,
-                if (ok) "Scadenza aggiunta al calendario" else "Nessun evento futuro da aggiungere",
-                Toast.LENGTH_SHORT,
-            ).show()
+            Toast.makeText(context, if (ok) addedMessage else nothingMessage, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -118,7 +138,7 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
             TopAppBar(
                 title = {
                     Column {
-                        Text(doc.title(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (person != null) {
                             Text(person.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -126,18 +146,18 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                 },
                 navigationIcon = {
                     IconButton(onClick = vm::back) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { showShare = true }) {
-                        Icon(Icons.Outlined.Share, contentDescription = "Condividi")
+                        Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share))
                     }
                     IconButton(onClick = { vm.navigate(Screen.DocumentEdit(doc.id, doc.personId)) }) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Modifica")
+                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.edit))
                     }
                     IconButton(onClick = { confirmDelete = true }) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "Elimina")
+                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.delete))
                     }
                 },
             )
@@ -157,8 +177,7 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                         Icon(Icons.Outlined.Inventory2, contentDescription = null)
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "Documento in archivio: è stato sostituito da quello rinnovato il " +
-                                "${Dates.format(doc.archivedAt?.let { it / 86_400_000L })}. Non riceve più promemoria.",
+                            stringResource(R.string.doc_archived_banner, Dates.formatMillis(doc.archivedAt)),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -167,34 +186,51 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
 
             if (doc.frontPhoto != null || doc.backPhoto != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf(doc.frontPhoto to "Fronte", doc.backPhoto to "Retro").forEach { (photo, label) ->
-                        Column(Modifier.weight(1f)) {
-                            PhotoBox(vm, photo, label, onClick = { photo?.let { vm.navigate(Screen.PhotoViewer(it)) } })
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp, start = 2.dp),
-                            )
+                    listOf(doc.frontPhoto to stringResource(R.string.front), doc.backPhoto to stringResource(R.string.back_side))
+                        .forEach { (photo, label) ->
+                            Column(Modifier.weight(1f)) {
+                                PhotoBox(vm, photo, label, onClick = {
+                                    photo?.let { vm.navigate(Screen.PhotoViewer(photoList, photoList.indexOf(it).coerceAtLeast(0))) }
+                                })
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp, start = 2.dp),
+                                )
+                            }
                         }
-                    }
                 }
             }
 
-            if (doc.expiryDate != null && !doc.isArchived) ExpiryBadge(doc)
-
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(vertical = 4.dp)) {
-                    InfoRow(type.numberLabel, doc.number, monospace = true)
-                    if (type == DocType.TESSERA_SANITARIA && person != null) {
-                        InfoRow("Codice fiscale", person.fiscalCode, monospace = true)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(Countries.flag(country), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(Countries.name(country), style = MaterialTheme.typography.bodyMedium)
+                    if (nationalName != null && nationalName != title) {
+                        Text(nationalName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    InfoRow(type.issuerLabel, doc.issuedBy)
-                    InfoRow(type.issueLabel, Dates.format(doc.issueDate), copyValue = Dates.formatNumeric(doc.issueDate))
-                    InfoRow(type.expiryLabel, Dates.format(doc.expiryDate), copyValue = Dates.formatNumeric(doc.expiryDate))
-                    if (doc.number.isBlank() && doc.issuedBy.isBlank() && doc.issueDate == null && doc.expiryDate == null) {
+                }
+                if (doc.expiryDate != null && !doc.isArchived) ExpiryBadge(doc)
+            }
+
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            ) {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    InfoRow(stringResource(type.numberLabel), doc.number, monospace = true)
+                    if (type == DocType.TESSERA_SANITARIA && person != null) {
+                        InfoRow(stringResource(R.string.fiscal_code), person.fiscalCode, monospace = true)
+                    }
+                    InfoRow(stringResource(type.issuerLabel), doc.issuedBy)
+                    InfoRow(stringResource(type.issueLabel), Dates.format(doc.issueDate), copyValue = Dates.formatNumeric(doc.issueDate))
+                    InfoRow(stringResource(type.expiryLabel), Dates.format(doc.expiryDate), copyValue = Dates.formatNumeric(doc.expiryDate))
+                    doc.extras.forEach { entry -> InfoRow(extraLabel(entry), entry.value) }
+                    if (doc.number.isBlank() && doc.issuedBy.isBlank() && doc.issueDate == null && doc.expiryDate == null && doc.extras.isEmpty()) {
                         Text(
-                            "Nessun dato inserito. Tocca la matita per completarlo.",
+                            stringResource(R.string.no_data_entered),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
@@ -204,19 +240,22 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
             }
 
             if (attached.isNotEmpty()) {
-                SectionTitle("Altre pagine e allegati")
+                SectionTitle(stringResource(R.string.other_pages))
                 AttachmentGrid(vm, attached.map { AttachmentDraft(it.id, it.type, it.file, it.label) }, onOpen = { a ->
                     if (a.type == ATTACHMENT_PDF) {
-                        vm.navigate(Screen.PdfViewer(a.file, a.label.ifBlank { doc.title() }))
+                        vm.navigate(Screen.PdfViewer(a.file, a.label.ifBlank { title }))
                     } else {
-                        vm.navigate(Screen.PhotoViewer(a.file))
+                        vm.navigate(Screen.PhotoViewer(photoList, photoList.indexOf(a.file).coerceAtLeast(0)))
                     }
                 })
             }
 
             if (doc.notes.isNotBlank()) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    InfoRow("Note", doc.notes, copyValue = null)
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                ) {
+                    InfoRow(stringResource(R.string.notes), doc.notes, copyValue = null)
                 }
             }
 
@@ -238,7 +277,7 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                 if (doc.calendarEvents.isNullOrBlank()) {
                     OutlinedButton(onClick = requestCalendar, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.Event, contentDescription = null)
-                        Text("Aggiungi al calendario", modifier = Modifier.padding(start = 8.dp))
+                        Text(stringResource(R.string.add_to_calendar), modifier = Modifier.padding(start = 8.dp))
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -249,13 +288,13 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            "Nel calendario, si aggiorna da solo",
+                            stringResource(R.string.in_calendar),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier
                                 .padding(start = 8.dp)
                                 .weight(1f),
                         )
-                        TextButton(onClick = { vm.removeFromCalendar(doc) }) { Text("Rimuovi") }
+                        TextButton(onClick = { vm.removeFromCalendar(doc) }) { Text(stringResource(R.string.remove)) }
                     }
                 }
             }
@@ -266,10 +305,10 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Outlined.Autorenew, contentDescription = null)
-                    Text("Ho rinnovato questo documento", modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.renewed_button), modifier = Modifier.padding(start = 8.dp))
                 }
                 Text(
-                    "Inserisci il nuovo documento: questo andrà in archivio, così non perdi i dati precedenti.",
+                    stringResource(R.string.renewed_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -290,9 +329,9 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Eliminare il documento?",
-            text = "Verranno eliminati i dati, le foto e gli allegati di \"${doc.title()}\".",
-            confirmLabel = "Elimina",
+            title = stringResource(R.string.delete_doc_title),
+            text = stringResource(R.string.delete_doc_text, title),
+            confirmLabel = stringResource(R.string.delete),
             onConfirm = {
                 vm.back()
                 vm.deleteDocument(doc)
@@ -315,7 +354,8 @@ private fun AttachmentGrid(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { a ->
                     Column(Modifier.weight(1f)) {
-                        val overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
+                        val removeLabel = stringResource(R.string.remove)
+                        val overlay: @Composable BoxScope.() -> Unit = {
                             if (onRemove != null) {
                                 FilledTonalIconButton(
                                     onClick = { onRemove(a) },
@@ -324,17 +364,22 @@ private fun AttachmentGrid(
                                         .size(32.dp)
                                         .align(Alignment.TopEnd),
                                 ) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Rimuovi", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Close, contentDescription = removeLabel, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
-                        if (a.type == ATTACHMENT_PDF) {
-                            PdfTile(a.label, onClick = onOpen?.let { { it(a) } }, overlay = overlay)
+                        val open: (() -> Unit)? = if (onOpen != null) {
+                            { onOpen(a) }
                         } else {
-                            PhotoBox(vm, a.file, a.label, onClick = onOpen?.let { { it(a) } }, overlay = overlay)
+                            null
+                        }
+                        if (a.type == ATTACHMENT_PDF) {
+                            PdfTile(a.label, onClick = open, overlay = overlay)
+                        } else {
+                            PhotoBox(vm, a.file, a.label, onClick = open, overlay = overlay)
                         }
                         Text(
-                            a.label.ifBlank { if (a.type == ATTACHMENT_PDF) "PDF" else "Pagina" },
+                            a.label.ifBlank { "PDF" },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -351,17 +396,6 @@ private fun AttachmentGrid(
 
 private val ReminderOptions = listOf(0, 7, 15, 30, 60, 90, 180)
 
-private fun reminderLabel(days: Int): String = when (days) {
-    0 -> "Nessun promemoria"
-    7 -> "Promemoria 1 settimana prima"
-    15 -> "Promemoria 15 giorni prima"
-    30 -> "Promemoria 1 mese prima"
-    60 -> "Promemoria 2 mesi prima"
-    90 -> "Promemoria 3 mesi prima"
-    180 -> "Promemoria 6 mesi prima"
-    else -> "Promemoria $days giorni prima"
-}
-
 // ---------- Modifica ----------
 
 private const val SLOT_FRONT = 0
@@ -374,6 +408,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     val documents by vm.documents.collectAsStateWithLifecycle()
     val persons by vm.persons.collectAsStateWithLifecycle()
     val allAttachments by vm.attachments.collectAsStateWithLifecycle()
+    val home by AppSettings.country.collectAsStateWithLifecycle()
     val all = documents ?: return
     val attachmentList = allAttachments ?: return
     val existing: Document? = documentId?.let { id -> all.firstOrNull { it.id == id } ?: return }
@@ -386,6 +421,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     }
 
     var type by rememberSaveable { mutableStateOf(template?.docType ?: DocType.default(vehicle)) }
+    var country by rememberSaveable { mutableStateOf(template?.country ?: home) }
     var customTitle by rememberSaveable { mutableStateOf(template?.customTitle.orEmpty()) }
     var number by rememberSaveable { mutableStateOf(existing?.number.orEmpty()) }
     var issuedBy by rememberSaveable { mutableStateOf(template?.issuedBy.orEmpty()) }
@@ -397,6 +433,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     var front by rememberSaveable { mutableStateOf(existing?.frontPhoto) }
     var back by rememberSaveable { mutableStateOf(existing?.backPhoto) }
     var target by rememberSaveable { mutableIntStateOf(SLOT_FRONT) }
+    val extras = remember { mutableStateListOf<Entry>().apply { addAll(existing?.extras.orEmpty()) } }
     val drafts = remember {
         mutableStateListOf<AttachmentDraft>().apply {
             addAll(originalAttachments.map { AttachmentDraft(it.id, it.type, it.file, it.label) })
@@ -411,6 +448,11 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val cameraUri = remember { cameraTempUri(context) }
+    val unreadable = stringResource(R.string.image_unreadable)
+    val pdfInvalid = stringResource(R.string.pdf_invalid)
+    val pdfTooBig = stringResource(R.string.pdf_too_big)
+    val cfNotFound = stringResource(R.string.cf_not_found)
+    val cfAlreadyOk = stringResource(R.string.cf_already_ok)
 
     fun checkBarcode(photo: String) {
         if (type != DocType.TESSERA_SANITARIA || person == null || person.isVehicle) return
@@ -425,7 +467,10 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
         when (target) {
             SLOT_FRONT -> front = name
             SLOT_BACK -> back = name
-            else -> drafts += AttachmentDraft(0, ATTACHMENT_PHOTO, name, "Pagina ${drafts.count { it.type == ATTACHMENT_PHOTO } + 1}")
+            else -> {
+                val n = drafts.count { it.type == ATTACHMENT_PHOTO } + 1
+                drafts += AttachmentDraft(0, ATTACHMENT_PHOTO, name, context.getString(R.string.page_n, n))
+            }
         }
         if (target != SLOT_EXTRA) checkBarcode(name)
     }
@@ -436,11 +481,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
             val bitmap = vm.decodeForCrop(uri)
             if (isCamera) cameraTempFile(context).delete()
             busy = false
-            if (bitmap != null) {
-                cropSource = bitmap
-            } else {
-                Toast.makeText(context, "Non riesco a leggere questa immagine", Toast.LENGTH_SHORT).show()
-            }
+            if (bitmap != null) cropSource = bitmap else Toast.makeText(context, unreadable, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -470,7 +511,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
                 addedFiles += file
                 drafts += AttachmentDraft(0, ATTACHMENT_PDF, file, label)
             }.onFailure {
-                Toast.makeText(context, it.message ?: "PDF non valido", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, if (it is PdfTooLargeException) pdfTooBig else pdfInvalid, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -503,6 +544,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
         val base = existing ?: Document(personId = personId, type = type.name)
         val doc = base.copy(
             type = type.name,
+            country = country,
             customTitle = if (type == DocType.ALTRO) customTitle.trim() else "",
             number = number.trim(),
             issuedBy = issuedBy.trim(),
@@ -512,6 +554,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
             notes = notes.trim(),
             frontPhoto = front,
             backPhoto = back,
+            extraFields = EntryJson.write(extras.toList()),
             lastNotifiedDay = if (dateChanged) null else existing?.lastNotifiedDay,
         )
         vm.saveDocument(doc, removed, drafts.toList(), renewOf) { id ->
@@ -537,27 +580,33 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
         return
     }
 
+    val frontLabel = stringResource(R.string.front)
+    val backLabel = stringResource(R.string.back_side)
+    val presets = NationalNames.presetsFor(type, country)
+
     Scaffold(
         topBar = {
             Column {
                 TopAppBar(
                     title = {
                         Text(
-                            when {
-                                renewSource != null -> "Documento rinnovato"
-                                existing == null -> "Nuovo documento"
-                                else -> "Modifica documento"
-                            },
+                            stringResource(
+                                when {
+                                    renewSource != null -> R.string.renewed_document
+                                    existing == null -> R.string.new_document
+                                    else -> R.string.edit_document
+                                },
+                            ),
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = ::cancel) { Icon(Icons.Outlined.Close, contentDescription = "Annulla") }
+                        IconButton(onClick = ::cancel) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel)) }
                     },
                     actions = {
                         TextButton(
                             onClick = ::save,
                             enabled = !busy && !saving && (type != DocType.ALTRO || customTitle.isNotBlank()),
-                        ) { Text("Salva") }
+                        ) { Text(stringResource(R.string.save)) }
                     },
                 )
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -574,21 +623,22 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
         ) {
             if (renewSource != null) {
                 Text(
-                    "Inserisci i dati del nuovo documento. Quando salvi, quello vecchio va in archivio.",
+                    stringResource(R.string.renew_intro),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TypeDropdown(type, vehicle) { newType ->
+            TypeDropdown(type, vehicle, NationalNames.get(type, country)) { newType ->
                 type = newType
                 if (!reminderTouched) reminderDays = newType.defaultReminder
             }
+            CountryField(stringResource(R.string.issuing_country), country, home, { country = it })
             if (type == DocType.ALTRO) {
                 OutlinedTextField(
                     value = customTitle,
                     onValueChange = { customTitle = it },
-                    label = { Text("Nome del documento") },
-                    placeholder = { Text(if (vehicle) "Es. ZTL, Telepass" else "Es. libretto vaccinale, tessera del club") },
+                    label = { Text(stringResource(R.string.doc_name)) },
+                    placeholder = { Text(stringResource(if (vehicle) R.string.doc_name_hint_vehicle else R.string.doc_name_hint_person)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
@@ -597,7 +647,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
             OutlinedTextField(
                 value = number,
                 onValueChange = { number = it },
-                label = { Text(type.numberLabel) },
+                label = { Text(stringResource(type.numberLabel)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 modifier = Modifier.fillMaxWidth(),
@@ -605,14 +655,14 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
             OutlinedTextField(
                 value = issuedBy,
                 onValueChange = { issuedBy = it },
-                label = { Text(type.issuerLabel) },
+                label = { Text(stringResource(type.issuerLabel)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DateField(type.issueLabel, issueDate, { issueDate = it }, Modifier.weight(1f))
-                DateField(type.expiryLabel, expiryDate, { expiryDate = it }, Modifier.weight(1f))
+                DateField(stringResource(type.issueLabel), issueDate, { issueDate = it }, Modifier.weight(1f))
+                DateField(stringResource(type.expiryLabel), expiryDate, { expiryDate = it }, Modifier.weight(1f))
             }
             if (expiryDate != null) {
                 ReminderDropdown(reminderDays) {
@@ -621,11 +671,69 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
                 }
             }
 
-            SectionTitle("Foto")
+            // Campi suggeriti per tipo e Paese, poi quelli aggiunti a mano.
+            val presetKeys = presets.map { it.key }.toSet()
+            presets.forEach { preset ->
+                val current = extras.firstOrNull { it.type == preset.key }?.value.orEmpty()
+                OutlinedTextField(
+                    value = current,
+                    onValueChange = { value ->
+                        val index = extras.indexOfFirst { it.type == preset.key }
+                        if (index >= 0) extras[index] = extras[index].copy(value = value) else extras += Entry(preset.key, "", value)
+                    },
+                    label = { Text(stringResource(preset.labelRes)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            extras.forEachIndexed { index, entry ->
+                if (entry.type in presetKeys) return@forEachIndexed
+                if (entry.type.startsWith("@")) {
+                    OutlinedTextField(
+                        value = entry.value,
+                        onValueChange = { extras[index] = entry.copy(value = it) },
+                        label = { Text(extraLabel(entry)) },
+                        singleLine = true,
+                        trailingIcon = {
+                            IconButton(onClick = { extras.removeAt(index) }) {
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.remove))
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = entry.label,
+                            onValueChange = { extras[index] = entry.copy(label = it) },
+                            label = { Text(stringResource(R.string.field_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = entry.value,
+                            onValueChange = { extras[index] = entry.copy(value = it) },
+                            label = { Text(stringResource(R.string.field_value)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { extras.removeAt(index) }) {
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.remove))
+                        }
+                    }
+                }
+            }
+            TextButton(onClick = { extras += Entry("", "", "") }) {
+                Icon(Icons.Outlined.Add, contentDescription = null)
+                Text(stringResource(R.string.add_field), modifier = Modifier.padding(start = 8.dp))
+            }
+
+            SectionTitle(stringResource(R.string.photos))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PhotoSlot(
                     vm = vm,
-                    label = "Fronte",
+                    label = frontLabel,
                     name = front,
                     onCamera = { openCamera(SLOT_FRONT) },
                     onGallery = { openGallery(SLOT_FRONT) },
@@ -635,7 +743,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
                 )
                 PhotoSlot(
                     vm = vm,
-                    label = "Retro",
+                    label = backLabel,
                     name = back,
                     onCamera = { openCamera(SLOT_BACK) },
                     onGallery = { openGallery(SLOT_BACK) },
@@ -651,37 +759,29 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
                         val code = listOfNotNull(back, front).firstNotNullOfOrNull { vm.readFiscalCodeFromPhoto(it) }
                         busy = false
                         when {
-                            code == null -> Toast.makeText(
-                                context,
-                                "Codice a barre non trovato. Rifai la foto del retro più da vicino, con buona luce.",
-                                Toast.LENGTH_LONG,
-                            ).show()
-                            code == person.fiscalCode -> Toast.makeText(
-                                context,
-                                "Il codice fiscale nella scheda è già corretto",
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            code == null -> Toast.makeText(context, cfNotFound, Toast.LENGTH_LONG).show()
+                            code == person.fiscalCode -> Toast.makeText(context, cfAlreadyOk, Toast.LENGTH_SHORT).show()
                             else -> foundFiscalCode = code
                         }
                     }
                 }) {
                     Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
-                    Text("Leggi il codice fiscale dal codice a barre", modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.read_cf_barcode), modifier = Modifier.padding(start = 8.dp))
                 }
             }
 
-            SectionTitle("Altre pagine e allegati")
+            SectionTitle(stringResource(R.string.other_pages))
             if (drafts.isNotEmpty()) {
                 AttachmentGrid(vm, drafts.toList(), onRemove = { drafts.remove(it) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { openCamera(SLOT_EXTRA) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Pagina", modifier = Modifier.padding(start = 6.dp))
+                    Text(stringResource(R.string.add_page_camera), modifier = Modifier.padding(start = 6.dp), maxLines = 1)
                 }
                 OutlinedButton(onClick = { openGallery(SLOT_EXTRA) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Galleria", modifier = Modifier.padding(start = 6.dp))
+                    Text(stringResource(R.string.add_page_gallery), modifier = Modifier.padding(start = 6.dp), maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = {
@@ -691,14 +791,14 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("PDF", modifier = Modifier.padding(start = 6.dp))
+                    Text(stringResource(R.string.add_pdf), modifier = Modifier.padding(start = 6.dp), maxLines = 1)
                 }
             }
 
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Note") },
+                label = { Text(stringResource(R.string.notes)) },
                 minLines = 3,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
@@ -708,38 +808,44 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     }
 
     foundFiscalCode?.let { code ->
+        val current = person?.fiscalCode.orEmpty()
         AlertDialog(
             onDismissRequest = { foundFiscalCode = null },
-            title = { Text("Codice fiscale trovato") },
+            title = { Text(stringResource(R.string.cf_found_title)) },
             text = {
                 Text(
-                    "Dal codice a barre ho letto $code. Vuoi salvarlo nella scheda di ${person?.name}?" +
-                        if (!person?.fiscalCode.isNullOrBlank()) "\nOra c'è ${person?.fiscalCode}." else "",
+                    stringResource(R.string.cf_found_text, code, person?.name.orEmpty()) +
+                        if (current.isNotBlank()) "\n" + stringResource(R.string.cf_found_current, current) else "",
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     person?.let { vm.setFiscalCode(it.id, code) }
                     foundFiscalCode = null
-                }) { Text("Salva") }
+                }) { Text(stringResource(R.string.save)) }
             },
-            dismissButton = { TextButton(onClick = { foundFiscalCode = null }) { Text("No") } },
+            dismissButton = { TextButton(onClick = { foundFiscalCode = null }) { Text(stringResource(R.string.no)) } },
         )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TypeDropdown(selected: DocType, vehicle: Boolean, onSelect: (DocType) -> Unit) {
+private fun TypeDropdown(selected: DocType, vehicle: Boolean, nationalName: String?, onSelect: (DocType) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected.label,
+            value = stringResource(selected.label),
             onValueChange = {},
             readOnly = true,
-            label = { Text("Tipo di documento") },
+            label = { Text(stringResource(R.string.doc_type)) },
             leadingIcon = { Icon(docIcon(selected), contentDescription = null) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            supportingText = if (nationalName != null) {
+                { Text(nationalName) }
+            } else {
+                null
+            },
             modifier = Modifier
                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth(),
@@ -747,7 +853,7 @@ private fun TypeDropdown(selected: DocType, vehicle: Boolean, onSelect: (DocType
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DocType.entries.filter { it.availableFor(vehicle) || it == selected }.forEach { type ->
                 DropdownMenuItem(
-                    text = { Text(type.label) },
+                    text = { Text(stringResource(type.label)) },
                     leadingIcon = { Icon(docIcon(type), contentDescription = null) },
                     onClick = {
                         onSelect(type)
@@ -769,7 +875,7 @@ private fun ReminderDropdown(selected: Int, onSelect: (Int) -> Unit) {
             value = reminderLabel(selected),
             onValueChange = {},
             readOnly = true,
-            label = { Text("Avvisami") },
+            label = { Text(stringResource(R.string.remind_me)) },
             leadingIcon = { Icon(Icons.Outlined.NotificationsActive, contentDescription = null) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier
@@ -803,6 +909,7 @@ private fun PhotoSlot(
 ) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp))
+        val removeLabel = stringResource(R.string.remove_photo_x, label)
         PhotoBox(vm, name, label) {
             FilledTonalIconButton(
                 onClick = onRemove,
@@ -811,14 +918,14 @@ private fun PhotoSlot(
                     .size(32.dp)
                     .align(Alignment.TopEnd),
             ) {
-                Icon(Icons.Outlined.Close, contentDescription = "Rimuovi foto $label", modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Close, contentDescription = removeLabel, modifier = Modifier.size(18.dp))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            IconButton(onClick = onCamera) { Icon(Icons.Outlined.CameraAlt, contentDescription = "Scatta foto $label") }
-            IconButton(onClick = onGallery) { Icon(Icons.Outlined.PhotoLibrary, contentDescription = "Scegli foto $label") }
+            IconButton(onClick = onCamera) { Icon(Icons.Outlined.CameraAlt, contentDescription = stringResource(R.string.take_photo_x, label)) }
+            IconButton(onClick = onGallery) { Icon(Icons.Outlined.PhotoLibrary, contentDescription = stringResource(R.string.choose_photo_x, label)) }
             if (name != null) {
-                IconButton(onClick = onCrop) { Icon(Icons.Outlined.Crop, contentDescription = "Ritaglia foto $label") }
+                IconButton(onClick = onCrop) { Icon(Icons.Outlined.Crop, contentDescription = stringResource(R.string.crop_photo_x, label)) }
             }
         }
     }
