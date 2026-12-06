@@ -31,6 +31,7 @@ object CalendarSync {
     val PERMISSIONS = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
     private const val PREFS = "calendario"
     private const val PREF_ID = "calendar_id"
+    private const val PREF_NAME = "calendar_name"
 
     fun hasPermission(context: Context): Boolean = PERMISSIONS.all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
@@ -39,9 +40,16 @@ object CalendarSync {
     fun savedCalendarId(context: Context): Long? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(PREF_ID, -1L).takeIf { it >= 0 }
 
-    fun saveCalendarId(context: Context, id: Long) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(PREF_ID, id).apply()
+    fun saveCalendarId(context: Context, id: Long, name: String? = null) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong(PREF_ID, id)
+            .apply { if (name != null) putString(PREF_NAME, name) }
+            .apply()
     }
+
+    /** Nome del calendario scelto, salvato al momento della scelta (visibile anche senza permesso). */
+    fun savedCalendarName(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_NAME, null)
 
     fun calendars(context: Context): List<CalendarInfo> {
         if (!hasPermission(context)) return emptyList()

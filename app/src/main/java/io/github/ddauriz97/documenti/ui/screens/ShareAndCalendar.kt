@@ -257,7 +257,7 @@ fun rememberCalendarRequest(alwaysAsk: Boolean = false, onReady: (Long) -> Unit)
             calendars.isEmpty() -> Toast.makeText(context, context.getString(R.string.calendar_none_found), Toast.LENGTH_LONG).show()
             !alwaysAsk && saved != null && calendars.any { it.id == saved } -> currentOnReady(saved)
             calendars.size == 1 && !alwaysAsk -> {
-                CalendarSync.saveCalendarId(context, calendars[0].id)
+                CalendarSync.saveCalendarId(context, calendars[0].id, calendarLabel(calendars[0]))
                 currentOnReady(calendars[0].id)
             }
             else -> choices = calendars
@@ -284,7 +284,7 @@ fun rememberCalendarRequest(alwaysAsk: Boolean = false, onReady: (Long) -> Unit)
                             Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    CalendarSync.saveCalendarId(context, cal.id)
+                                    CalendarSync.saveCalendarId(context, cal.id, calendarLabel(cal))
                                     choices = null
                                     currentOnReady(cal.id)
                                 }
@@ -312,3 +312,7 @@ fun rememberCalendarRequest(alwaysAsk: Boolean = false, onReady: (Long) -> Unit)
         if (CalendarSync.hasPermission(context)) proceed() else permissionLauncher.launch(CalendarSync.PERMISSIONS)
     }
 }
+
+/** Nome mostrato di un calendario: nome e account, se diversi. */
+fun calendarLabel(cal: io.github.ddauriz97.documenti.calendar.CalendarInfo): String =
+    if (cal.account.isNotBlank() && cal.account != cal.name) "${cal.name} (${cal.account})" else cal.name

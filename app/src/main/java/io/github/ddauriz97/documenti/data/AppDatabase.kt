@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.ddauriz97.documenti.security.KeyManager
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
-@Database(entities = [Person::class, Document::class, Attachment::class], version = 4, exportSchema = false)
+@Database(entities = [Person::class, Document::class, Attachment::class], version = 5, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun persons(): PersonDao
     abstract fun documents(): DocumentDao
@@ -73,6 +73,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("frontOriginal", "backOriginal", "frontCrop", "backCrop").forEach {
+                    db.execSQL("ALTER TABLE `documenti` ADD COLUMN `$it` TEXT")
+                }
+                db.execSQL("ALTER TABLE `allegati` ADD COLUMN `original` TEXT")
+                db.execSQL("ALTER TABLE `allegati` ADD COLUMN `crop` TEXT")
+            }
+        }
+
         private fun build(context: Context): AppDatabase {
             System.loadLibrary("sqlcipher")
             // La password del database è casuale, generata al primo avvio e
@@ -80,7 +90,7 @@ abstract class AppDatabase : RoomDatabase() {
             val passphrase = KeyManager.databasePassphrase(context)
             return Room.databaseBuilder(context, AppDatabase::class.java, "documenti.db")
                 .openHelperFactory(SupportOpenHelperFactory(passphrase))
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
         }
     }

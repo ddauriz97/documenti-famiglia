@@ -122,6 +122,13 @@ object Images {
         }
     }
 
+    /** Foto intera conservata per i ritagli successivi: qualità alta, nessuna riduzione oltre quella di [decode]. */
+    fun encodeOriginal(bitmap: Bitmap): ByteArray =
+        ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            out.toByteArray()
+        }
+
     fun toImageBitmap(bytes: ByteArray): ImageBitmap? =
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
 

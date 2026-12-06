@@ -23,6 +23,14 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
+private class ParsedDoc(
+    val doc: Document,
+    val front: ByteArray?,
+    val back: ByteArray?,
+    val frontOriginal: ByteArray?,
+    val backOriginal: ByteArray?,
+)
+
 class WrongPasswordException : Exception("Password errata")
 class InvalidBackupException : Exception("File di backup non valido")
 
@@ -50,7 +58,7 @@ class BackupManager(
         val attachments = db.attachments().getAll()
 
         val root = JSONObject()
-            .put("version", 3)
+            .put("version", 4)
             .put("createdAt", System.currentTimeMillis())
             .put("persons", JSONArray().apply { persons.forEach { put(it.toJson()) } })
             .put("documents", JSONArray().apply { documents.forEach { put(it.toJson()) } })
@@ -101,25 +109,29 @@ class BackupManager(
         // Prima si legge e si valida tutto, poi si sostituiscono i dati.
         val persons = root.getJSONArray("persons").objects().map { it.toPerson() }
         val parsedDocs = root.getJSONArray("documents").objects().map { obj ->
-            Triple(obj.toDocument(), obj.optData("front"), obj.optData("back"))
+            ParsedDoc(obj.toDocument(), obj.optData("front"), obj.optData("back"), obj.optData("frontOriginalData"), obj.optData("backOriginalData"))
         }
         val parsedAttachments = root.optJSONArray("attachments")?.objects()?.mapNotNull { obj ->
-            obj.optData("data")?.let { obj.toAttachment() to it }
+            obj.optData("data")?.let { Triple(obj.toAttachment(), it, obj.optData("originalData")) }
         }.orEmpty()
 
         val oldFiles = files.allNames()
         val newFiles = mutableListOf<String>()
         fun store(data: ByteArray): String = files.save(data).also { newFiles += it }
         try {
-            val documents = parsedDocs.map { (doc, front, back) ->
-                doc.copy(
-                    frontPhoto = front?.let { store(it) },
-                    backPhoto = back?.let { store(it) },
+            val documents = parsedDocs.map { p ->
+                p.doc.copy(
+                    frontPhoto = p.front?.let { store(it) },
+                    backPhoto = p.back?.let { store(it) },
+                    frontOriginal = p.frontOriginal?.let { store(it) },
+                    backOriginal = p.backOriginal?.let { store(it) },
                     lastNotifiedDay = null,
                     calendarEvents = null,
                 )
             }
-            val attachments = parsedAttachments.map { (a, data) -> a.copy(file = store(data)) }
+            val attachments = parsedAttachments.map { (a, data, original) ->
+                a.copy(file = store(data), original = original?.let { store(it) })
+            }
             db.withTransaction {
                 db.attachments().deleteAll()
                 db.documents().deleteAll()
@@ -205,6 +217,9 @@ class BackupManager(
             .putOpt("extraFields", extraFields)
         frontPhoto?.let { files.load(it) }?.let { obj.put("front", Base64.encodeToString(it, Base64.NO_WRAP)) }
         backPhoto?.let { files.load(it) }?.let { obj.put("back", Base64.encodeToString(it, Base64.NO_WRAP)) }
+        frontOriginal?.let { files.load(it) }?.let { obj.put("frontOriginalData", Base64.encodeToString(it, Base64.NO_WRAP)) }
+        backOriginal?.let { files.load(it) }?.let { obj.put("backOriginalData", Base64.encodeToString(it, Base64.NO_WRAP)) }
+        obj.putOpt("frontCrop", frontCrop).putOpt("backCrop", backCrop)
         return obj
     }
 
@@ -223,6 +238,8 @@ class BackupManager(
         archivedAt = optNullableLong("archivedAt"),
         country = optText("country"),
         extraFields = optText("extraFields"),
+        frontCrop = optText("frontCrop"),
+        backCrop = optText("backCrop"),
     )
 
     private fun Attachment.toJson(): JSONObject? {
@@ -234,6 +251,8 @@ class BackupManager(
             .put("position", position)
             .put("createdAt", createdAt)
             .put("data", Base64.encodeToString(data, Base64.NO_WRAP))
+            .putOpt("crop", crop)
+            .apply { original?.let { files.load(it) }?.let { put("originalData", Base64.encodeToString(it, Base64.NO_WRAP)) } }
     }
 
     private fun JSONObject.toAttachment() = Attachment(
@@ -243,6 +262,7 @@ class BackupManager(
         label = optString("label", ""),
         position = optInt("position", 0),
         createdAt = optLong("createdAt", System.currentTimeMillis()),
+        crop = optText("crop"),
     )
 
     private fun JSONObject.optText(key: String): String? =

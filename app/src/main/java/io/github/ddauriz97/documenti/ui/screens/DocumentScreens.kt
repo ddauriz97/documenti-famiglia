@@ -1,5 +1,7 @@
 package io.github.ddauriz97.documenti.ui.screens
 
+import io.github.ddauriz97.documenti.data.CropData
+import androidx.compose.runtime.key
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
@@ -351,6 +353,7 @@ private fun AttachmentGrid(
     items: List<AttachmentDraft>,
     onOpen: ((AttachmentDraft) -> Unit)? = null,
     onRemove: ((AttachmentDraft) -> Unit)? = null,
+    onCrop: ((AttachmentDraft) -> Unit)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.chunked(2).forEach { row ->
@@ -358,7 +361,19 @@ private fun AttachmentGrid(
                 row.forEach { a ->
                     Column(Modifier.weight(1f)) {
                         val removeLabel = stringResource(R.string.remove)
+                        val cropLabel = stringResource(R.string.crop_photo_x, a.label)
                         val overlay: @Composable BoxScope.() -> Unit = {
+                            if (onCrop != null && a.type == ATTACHMENT_PHOTO) {
+                                FilledTonalIconButton(
+                                    onClick = { onCrop(a) },
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .size(32.dp)
+                                        .align(Alignment.TopStart),
+                                ) {
+                                    Icon(Icons.Outlined.Crop, contentDescription = cropLabel, modifier = Modifier.size(18.dp))
+                                }
+                            }
                             if (onRemove != null) {
                                 FilledTonalIconButton(
                                     onClick = { onRemove(a) },
@@ -405,6 +420,18 @@ private const val SLOT_FRONT = 0
 private const val SLOT_BACK = 1
 private const val SLOT_EXTRA = 2
 
+/** Un ritaglio da fare: da dove arriva la foto, dove andrà e da quale ritaglio partire. */
+private class CropJob(
+    val id: Int,
+    val slot: Int,
+    val source: Bitmap,
+    /** Foto intera già salvata (ritaglio successivo) oppure null se è nuova. */
+    val originalName: String?,
+    val initial: CropData?,
+    /** Pagina in più da ritagliare di nuovo. */
+    val draft: AttachmentDraft? = null,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, renewOf: Long?) {
@@ -435,15 +462,24 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     var notes by rememberSaveable { mutableStateOf(existing?.notes.orEmpty()) }
     var front by rememberSaveable { mutableStateOf(existing?.frontPhoto) }
     var back by rememberSaveable { mutableStateOf(existing?.backPhoto) }
+    var frontOriginal by rememberSaveable { mutableStateOf(existing?.frontOriginal) }
+    var backOriginal by rememberSaveable { mutableStateOf(existing?.backOriginal) }
+    var frontCrop by rememberSaveable { mutableStateOf(existing?.frontCrop) }
+    var backCrop by rememberSaveable { mutableStateOf(existing?.backCrop) }
     var target by rememberSaveable { mutableIntStateOf(SLOT_FRONT) }
     val extras = remember { mutableStateListOf<Entry>().apply { addAll(existing?.extras.orEmpty()) } }
     val drafts = remember {
         mutableStateListOf<AttachmentDraft>().apply {
-            addAll(originalAttachments.map { AttachmentDraft(it.id, it.type, it.file, it.label) })
+            addAll(originalAttachments.map { AttachmentDraft(it.id, it.type, it.file, it.label, it.original, it.crop) })
         }
     }
     val addedFiles = remember { mutableStateListOf<String>() }
-    var cropSource by remember { mutableStateOf<Bitmap?>(null) }
+    // Ritagli da fare, uno dopo l'altro (ad esempio fronte e retro scelti insieme dalla galleria).
+    var cropJob by remember { mutableStateOf<CropJob?>(null) }
+    val pending = remember { mutableStateListOf<Pair<Int, Uri>>() }
+    var jobCounter by remember { mutableIntStateOf(0) }
+    var batchTotal by remember { mutableIntStateOf(0) }
+    var batchDone by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var foundFiscalCode by remember { mutableStateOf<String?>(null) }
@@ -465,44 +501,101 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
         }
     }
 
-    fun setPhoto(name: String) {
-        addedFiles += name
-        when (target) {
-            SLOT_FRONT -> front = name
-            SLOT_BACK -> back = name
+    /** Mette nel posto giusto la foto ritagliata, con la foto intera e il ritaglio usato. */
+    fun applyCrop(job: CropJob, photo: String, original: String, crop: String) {
+        addedFiles += photo
+        if (job.originalName == null) addedFiles += original
+        when {
+            job.draft != null -> {
+                val i = drafts.indexOfFirst { it === job.draft }
+                if (i >= 0) drafts[i] = job.draft.copy(file = photo, original = original, crop = crop)
+            }
+            job.slot == SLOT_FRONT -> {
+                front = photo
+                frontOriginal = original
+                frontCrop = crop
+            }
+            job.slot == SLOT_BACK -> {
+                back = photo
+                backOriginal = original
+                backCrop = crop
+            }
             else -> {
                 val n = drafts.count { it.type == ATTACHMENT_PHOTO } + 1
-                drafts += AttachmentDraft(0, ATTACHMENT_PHOTO, name, context.getString(R.string.page_n, n))
+                drafts += AttachmentDraft(0, ATTACHMENT_PHOTO, photo, context.getString(R.string.page_n, n), original, crop)
             }
         }
-        if (target != SLOT_EXTRA) checkBarcode(name)
+        if (job.slot != SLOT_EXTRA && job.draft == null) checkBarcode(photo)
     }
 
-    fun importFrom(uri: Uri, isCamera: Boolean) {
+    /** Apre il ritaglio della prossima foto in coda, se c'è. */
+    fun nextInQueue() {
+        if (cropJob != null || busy) return
+        val (slot, uri) = pending.removeFirstOrNull() ?: run {
+            batchTotal = 0
+            batchDone = 0
+            return
+        }
         busy = true
         scope.launch {
             val bitmap = vm.decodeForCrop(uri)
-            if (isCamera) cameraTempFile(context).delete()
+            if (uri == cameraUri) cameraTempFile(context).delete()
             busy = false
-            if (bitmap != null) cropSource = bitmap else Toast.makeText(context, unreadable, Toast.LENGTH_SHORT).show()
+            batchDone++
+            if (bitmap != null) {
+                cropJob = CropJob(++jobCounter, slot, bitmap, originalName = null, initial = null)
+            } else {
+                Toast.makeText(context, unreadable, Toast.LENGTH_SHORT).show()
+                nextInQueue()
+            }
         }
     }
 
-    fun recrop(slot: Int) {
-        val name = (if (slot == SLOT_FRONT) front else back) ?: return
-        target = slot
+    fun enqueue(items: List<Pair<Int, Uri>>) {
+        if (items.isEmpty()) return
+        if (pending.isEmpty() && cropJob == null) {
+            batchTotal = 0
+            batchDone = 0
+        }
+        pending += items
+        batchTotal += items.size
+        nextInQueue()
+    }
+
+    /** Ritaglia di nuovo partendo dalla foto intera conservata (o, per le foto vecchie, da quella ritagliata). */
+    fun recrop(slot: Int, draft: AttachmentDraft? = null) {
+        val photo = draft?.file ?: (if (slot == SLOT_FRONT) front else back) ?: return
+        val original = draft?.original ?: if (draft == null) (if (slot == SLOT_FRONT) frontOriginal else backOriginal) else null
+        val crop = draft?.crop ?: if (draft == null) (if (slot == SLOT_FRONT) frontCrop else backCrop) else null
         busy = true
         scope.launch {
-            cropSource = vm.loadBitmap(name)
+            val fromOriginal = original?.let { vm.loadBitmap(it) }
+            val source = fromOriginal ?: vm.loadBitmap(photo)
             busy = false
+            if (source == null) {
+                Toast.makeText(context, unreadable, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            cropJob = CropJob(
+                ++jobCounter, slot, source,
+                originalName = if (fromOriginal != null) original else null,
+                initial = if (fromOriginal != null) CropData.parse(crop) else null,
+                draft = draft,
+            )
         }
     }
 
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) importFrom(cameraUri, isCamera = true)
+        if (ok) enqueue(listOf(target to cameraUri))
     }
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) importFrom(uri, isCamera = false)
+    // Fronte e retro in una sola scelta: la prima foto va sul lato toccato, la seconda sull'altro.
+    val pickSides = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(2)) { uris ->
+        val first = target
+        val other = if (first == SLOT_FRONT) SLOT_BACK else SLOT_FRONT
+        enqueue(uris.take(2).mapIndexed { i, uri -> (if (i == 0) first else other) to uri })
+    }
+    val pickPages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
+        enqueue(uris.map { SLOT_EXTRA to it })
     }
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -528,7 +621,8 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     fun openGallery(slot: Int) {
         target = slot
         AppLock.externalActivity = true
-        pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        if (slot == SLOT_EXTRA) pickPages.launch(request) else pickSides.launch(request)
     }
 
     fun cancel() {
@@ -539,9 +633,10 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     fun save() {
         if (saving) return
         saving = true
-        val keep = setOfNotNull(front, back) + drafts.map { it.file }
-        val candidates = listOfNotNull(existing?.frontPhoto, existing?.backPhoto) +
-            originalAttachments.map { it.file } + addedFiles
+        val keep = setOfNotNull(front, back, frontOriginal, backOriginal) +
+            drafts.flatMap { listOfNotNull(it.file, it.original) }
+        val candidates = listOfNotNull(existing?.frontPhoto, existing?.backPhoto, existing?.frontOriginal, existing?.backOriginal) +
+            originalAttachments.flatMap { listOfNotNull(it.file, it.original) } + addedFiles
         val removed = candidates.filter { it !in keep }.distinct()
         val dateChanged = existing?.expiryDate != expiryDate || existing?.reminderDays != reminderDays
         val base = existing ?: Document(personId = personId, type = type.name)
@@ -557,6 +652,10 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
             notes = notes.trim(),
             frontPhoto = front,
             backPhoto = back,
+            frontOriginal = front?.let { frontOriginal },
+            backOriginal = back?.let { backOriginal },
+            frontCrop = front?.let { frontCrop },
+            backCrop = back?.let { backCrop },
             extraFields = EntryJson.write(extras.toList()),
             lastNotifiedDay = if (dateChanged) null else existing?.lastNotifiedDay,
         )
@@ -567,19 +666,41 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
 
     BackHandler { cancel() }
 
-    cropSource?.let { source ->
-        CropScreen(
-            source = source,
-            onCancel = { cropSource = null },
-            onConfirm = { result ->
-                cropSource = null
-                busy = true
-                scope.launch {
-                    vm.savePhoto(result)?.let { setPhoto(it) }
-                    busy = false
-                }
-            },
-        )
+    cropJob?.let { job ->
+        val sideName = when {
+            job.draft != null -> job.draft.label
+            job.slot == SLOT_FRONT -> stringResource(R.string.front)
+            job.slot == SLOT_BACK -> stringResource(R.string.back_side)
+            else -> stringResource(R.string.page)
+        }
+        val title = if (batchTotal > 1) stringResource(R.string.crop_progress, sideName, batchDone, batchTotal) else sideName
+        key(job.id) {
+            CropScreen(
+                source = job.source,
+                initial = job.initial,
+                title = title,
+                onCancel = {
+                    cropJob = null
+                    nextInQueue()
+                },
+                onConfirm = { result, crop ->
+                    cropJob = null
+                    busy = true
+                    scope.launch {
+                        val original = job.originalName ?: vm.saveOriginal(job.source)
+                        val photo = vm.savePhoto(result)
+                        if (photo != null && original != null) {
+                            applyCrop(job, photo, original, crop.toJson())
+                        } else {
+                            vm.discardFiles(listOfNotNull(photo, original.takeIf { job.originalName == null }))
+                            Toast.makeText(context, unreadable, Toast.LENGTH_SHORT).show()
+                        }
+                        busy = false
+                        nextInQueue()
+                    }
+                },
+            )
+        }
         return
     }
 
@@ -741,7 +862,11 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
                     onCamera = { openCamera(SLOT_FRONT) },
                     onGallery = { openGallery(SLOT_FRONT) },
                     onCrop = { recrop(SLOT_FRONT) },
-                    onRemove = { front = null },
+                    onRemove = {
+                        front = null
+                        frontOriginal = null
+                        frontCrop = null
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 PhotoSlot(
@@ -751,7 +876,11 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
                     onCamera = { openCamera(SLOT_BACK) },
                     onGallery = { openGallery(SLOT_BACK) },
                     onCrop = { recrop(SLOT_BACK) },
-                    onRemove = { back = null },
+                    onRemove = {
+                        back = null
+                        backOriginal = null
+                        backCrop = null
+                    },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -775,7 +904,12 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
 
             SectionTitle(stringResource(R.string.other_pages))
             if (drafts.isNotEmpty()) {
-                AttachmentGrid(vm, drafts.toList(), onRemove = { drafts.remove(it) })
+                AttachmentGrid(
+                    vm,
+                    drafts.toList(),
+                    onRemove = { drafts.remove(it) },
+                    onCrop = { recrop(SLOT_EXTRA, it) },
+                )
             }
             // Icona sopra il testo: i nomi stanno interi anche su schermi stretti e in altre lingue.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

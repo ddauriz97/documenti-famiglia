@@ -94,6 +94,12 @@ data class Document(
     val country: String? = null,
     /** Campi aggiuntivi: JSON [{"k": chiave o etichetta, "v": valore}]. */
     val extraFields: String? = null,
+    /** Foto intere (prima del ritaglio), per poter ritagliare di nuovo. */
+    val frontOriginal: String? = null,
+    val backOriginal: String? = null,
+    /** Ritaglio usato: JSON con rotazione e angoli (vedi [CropData]). */
+    val frontCrop: String? = null,
+    val backCrop: String? = null,
 )
 
 /** Pagine in più (foto) o file PDF allegati a un documento. */
@@ -119,6 +125,9 @@ data class Attachment(
     val label: String = "",
     val position: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Foto intera prima del ritaglio e ritaglio usato (solo per le foto). */
+    val original: String? = null,
+    val crop: String? = null,
 )
 
 const val ATTACHMENT_PHOTO = "FOTO"
@@ -186,6 +195,26 @@ object EntryJson {
         val array = JSONArray()
         kept.forEach { array.put(JSONObject().put("t", it.type).put("l", it.label).put("v", it.value.trim())) }
         return array.toString()
+    }
+}
+
+/** Ritaglio di una foto: rotazione (0, 90, 180, 270) e 8 coordinate da 0 a 1 degli angoli. */
+data class CropData(val rotation: Int, val corners: List<Float>) {
+    fun toJson(): String = JSONObject()
+        .put("r", rotation)
+        .put("c", JSONArray().apply { corners.forEach { put(it.toDouble()) } })
+        .toString()
+
+    companion object {
+        fun parse(json: String?): CropData? {
+            if (json.isNullOrBlank()) return null
+            return runCatching {
+                val o = JSONObject(json)
+                val c = o.getJSONArray("c")
+                val corners = (0 until c.length()).map { c.getDouble(it).toFloat() }
+                if (corners.size == 8) CropData(o.optInt("r", 0), corners) else null
+            }.getOrNull()
+        }
     }
 }
 

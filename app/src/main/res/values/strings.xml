@@ -356,6 +356,17 @@
     <string name="updates_text">Installed version: %1$s. The app never connects to the internet: to look for a new version it opens the releases page in your browser. If you installed it from Google Play or F-Droid, updates arrive automatically.</string>
     <string name="updates_button">Check for updates</string>
     <string name="updates_tip">Tip: the free open-source app Obtainium can notify you automatically when a new version is published.</string>
+    <string name="page">Page</string>
+    <string name="crop_progress">%1$s · %2$d of %3$d</string>
+    <string name="calendar_used">Reminders are saved in</string>
+    <string name="calendar_not_chosen">Not chosen yet: you will be asked the first time</string>
+    <string name="calendar_change_short">Change</string>
+    <string name="calendar_choose_short">Choose</string>
+    <string name="calendar_move_title">Move expiry dates?</string>
+    <string name="calendar_move_text">The expiry dates already added to the old calendar can be moved to the new one. From now on, new ones will go to the new calendar anyway.</string>
+    <string name="calendar_move">Move</string>
+    <string name="calendar_move_no">Leave them</string>
+    <string name="calendar_nothing_to_move">There were no expiry dates to move</string>
     <plurals name="documents_count">
         <item quantity="one">%d document</item>
         <item quantity="other">%d documents</item>
@@ -399,5 +410,9 @@
     <plurals name="notif_text_days">
         <item quantity="one">%1$s expires in %2$d day</item>
         <item quantity="other">%1$s expires in %2$d days</item>
+    </plurals>
+    <plurals name="calendar_moved_count">
+        <item quantity="one">%d document moved to the new calendar</item>
+        <item quantity="other">%d documents moved to the new calendar</item>
     </plurals>
 </resources>

@@ -54,7 +54,14 @@ class InvalidPdfException : Exception()
 class PdfTooLargeException : Exception()
 
 /** Allegato in modifica: [id] = 0 se non ancora salvato. */
-data class AttachmentDraft(val id: Long, val type: String, val file: String, val label: String)
+data class AttachmentDraft(
+    val id: Long,
+    val type: String,
+    val file: String,
+    val label: String,
+    val original: String? = null,
+    val crop: String? = null,
+)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val db = AppDatabase.get(app)
@@ -116,11 +123,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             db.persons().delete(person)
             withContext(Dispatchers.IO) {
                 docs.forEach {
-                    files.delete(it.frontPhoto)
-                    files.delete(it.backPhoto)
+                    listOf(it.frontPhoto, it.backPhoto, it.frontOriginal, it.backOriginal).forEach { f -> files.delete(f) }
                     runCatching { CalendarSync.remove(context, it.calendarEvents) }
                 }
-                attached.forEach { files.delete(it.file) }
+                attached.forEach {
+                    files.delete(it.file)
+                    files.delete(it.original)
+                }
             }
         }
     }
@@ -148,11 +157,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             attachmentDrafts.forEachIndexed { index, draft ->
                 if (draft.id == 0L) {
                     db.attachments().insert(
-                        Attachment(documentId = id, type = draft.type, file = draft.file, label = draft.label, position = index),
+                        Attachment(
+                            documentId = id, type = draft.type, file = draft.file, label = draft.label, position = index,
+                            original = draft.original, crop = draft.crop,
+                        ),
                     )
                 } else {
                     existing.firstOrNull { it.id == draft.id }?.let {
-                        db.attachments().update(it.copy(label = draft.label, position = index))
+                        db.attachments().update(
+                            it.copy(file = draft.file, label = draft.label, position = index, original = draft.original, crop = draft.crop),
+                        )
                     }
                 }
             }
@@ -178,9 +192,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val attached = db.attachments().forDocument(document.id)
             db.documents().delete(document)
             withContext(Dispatchers.IO) {
-                files.delete(document.frontPhoto)
-                files.delete(document.backPhoto)
-                attached.forEach { files.delete(it.file) }
+                listOf(document.frontPhoto, document.backPhoto, document.frontOriginal, document.backOriginal).forEach { files.delete(it) }
+                attached.forEach {
+                    files.delete(it.file)
+                    files.delete(it.original)
+                }
                 runCatching { CalendarSync.remove(context, document.calendarEvents) }
             }
         }
@@ -205,6 +221,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun loadPhoto(name: String): ImageBitmap? = withContext(Dispatchers.IO) {
         files.load(name)?.let { Images.toImageBitmap(it) }
+    }
+
+    /** Salva (cifrata) la foto intera, per poterla ritagliare di nuovo in futuro. */
+    suspend fun saveOriginal(bitmap: Bitmap): String? = withContext(Dispatchers.IO) {
+        runCatching { files.save(Images.encodeOriginal(bitmap)) }.getOrNull()
     }
 
     suspend fun savePhoto(bitmap: Bitmap): String? = withContext(Dispatchers.IO) {
@@ -385,6 +406,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             onDone(count)
+        }
+    }
+
+    /** Sposta nel nuovo calendario le scadenze che erano già state aggiunte. Restituisce quante. */
+    fun moveCalendarEvents(calendarId: Long, onDone: (Int) -> Unit) {
+        viewModelScope.launch {
+            var moved = 0
+            db.documents().getAll().filter { !it.calendarEvents.isNullOrBlank() && it.archivedAt == null }.forEach { doc ->
+                val ids = withContext(Dispatchers.IO) {
+                    runCatching { CalendarSync.sync(context, calendarId, doc, personName(doc.personId)) }.getOrNull()
+                }
+                if (ids != null) {
+                    db.documents().setCalendarEvents(doc.id, ids.ifBlank { null })
+                    if (ids.isNotBlank()) moved++
+                }
+            }
+            onDone(moved)
         }
     }
 

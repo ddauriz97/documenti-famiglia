@@ -356,6 +356,17 @@
     <string name="updates_text">Versione installata: %1$s. L\'app non si collega mai a internet: per cercare una nuova versione apre la pagina delle versioni nel browser. Se l\'hai installata da Google Play o F-Droid, gli aggiornamenti arrivano da soli.</string>
     <string name="updates_button">Cerca aggiornamenti</string>
     <string name="updates_tip">Consiglio: l\'app gratuita e open source Obtainium può avvisarti da sola quando esce una nuova versione.</string>
+    <string name="page">Pagina</string>
+    <string name="crop_progress">%1$s · %2$d di %3$d</string>
+    <string name="calendar_used">I promemoria vengono salvati in</string>
+    <string name="calendar_not_chosen">Non ancora scelto: te lo chiederà la prima volta</string>
+    <string name="calendar_change_short">Cambia</string>
+    <string name="calendar_choose_short">Scegli</string>
+    <string name="calendar_move_title">Spostare le scadenze?</string>
+    <string name="calendar_move_text">Le scadenze già aggiunte al vecchio calendario possono essere spostate nel nuovo. Da ora in poi, quelle nuove andranno comunque nel nuovo calendario.</string>
+    <string name="calendar_move">Sposta</string>
+    <string name="calendar_move_no">Lasciale dove sono</string>
+    <string name="calendar_nothing_to_move">Non c\'erano scadenze da spostare</string>
     <plurals name="documents_count">
         <item quantity="one">%d documento</item>
         <item quantity="other">%d documenti</item>
@@ -399,5 +410,9 @@
     <plurals name="notif_text_days">
         <item quantity="one">%1$s scade tra %2$d giorno</item>
         <item quantity="other">%1$s scade tra %2$d giorni</item>
+    </plurals>
+    <plurals name="calendar_moved_count">
+        <item quantity="one">%d documento spostato nel nuovo calendario</item>
+        <item quantity="other">%d documenti spostati nel nuovo calendario</item>
     </plurals>
 </resources>

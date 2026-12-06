@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.ddauriz97.documenti.R
 import androidx.compose.ui.res.stringResource
+import io.github.ddauriz97.documenti.data.CropData
 import io.github.ddauriz97.documenti.util.Images
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,10 +81,22 @@ private fun fullCorners() = listOf(Offset(0f, 0f), Offset(1f, 0f), Offset(1f, 1f
  * Il risultato viene raddrizzato anche se la foto è storta.
  */
 @Composable
-fun CropScreen(source: Bitmap, onCancel: () -> Unit, onConfirm: (Bitmap) -> Unit) {
-    var bitmap by remember { mutableStateOf(source) }
+fun CropScreen(
+    source: Bitmap,
+    onCancel: () -> Unit,
+    onConfirm: (result: Bitmap, crop: CropData) -> Unit,
+    initial: CropData? = null,
+    title: String? = null,
+) {
+    // Si parte sempre dalla foto intera: rotazione e angoli dell'ultimo ritaglio, se ci sono.
+    var rotation by remember { mutableIntStateOf(((initial?.rotation ?: 0) % 360 + 360) % 360) }
+    var bitmap by remember { mutableStateOf(if (rotation != 0) Images.rotate(source, rotation.toFloat()) else source) }
     val image = remember(bitmap) { bitmap.asImageBitmap() }
-    var corners by remember(bitmap) { mutableStateOf(defaultCorners()) }
+    var corners by remember {
+        mutableStateOf(
+            initial?.corners?.chunked(2)?.map { (x, y) -> Offset(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f)) } ?: defaultCorners(),
+        )
+    }
     var active by remember { mutableIntStateOf(-1) }
     var working by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -97,6 +110,17 @@ fun CropScreen(source: Bitmap, onCancel: () -> Unit, onConfirm: (Bitmap) -> Unit
             .background(Color.Black)
             .systemBarsPadding(),
     ) {
+        if (title != null) {
+            Text(
+                title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp, start = 16.dp, end = 16.dp),
+            )
+        }
         Text(
             stringResource(R.string.crop_instructions),
             color = Color.White,
@@ -233,7 +257,11 @@ fun CropScreen(source: Bitmap, onCancel: () -> Unit, onConfirm: (Bitmap) -> Unit
         ) {
             TextButton(onClick = onCancel, enabled = !working) { Text(stringResource(R.string.cancel), color = Color.White) }
             Row {
-                IconButton(onClick = { bitmap = Images.rotate(bitmap, 90f) }, enabled = !working) {
+                IconButton(onClick = {
+                    bitmap = Images.rotate(bitmap, 90f)
+                    rotation = (rotation + 90) % 360
+                    corners = defaultCorners()
+                }, enabled = !working) {
                     Icon(Icons.AutoMirrored.Outlined.RotateRight, contentDescription = stringResource(R.string.rotate), tint = Color.White)
                 }
                 IconButton(onClick = { corners = fullCorners() }, enabled = !working) {
@@ -247,7 +275,7 @@ fun CropScreen(source: Bitmap, onCancel: () -> Unit, onConfirm: (Bitmap) -> Unit
                     val points = corners.map { PointF(it.x, it.y) }
                     scope.launch {
                         val result = withContext(Dispatchers.Default) { Images.warp(current, points) }
-                        onConfirm(result)
+                        onConfirm(result, CropData(rotation, points.flatMap { listOf(it.x, it.y) }))
                     }
                 },
                 enabled = !working,

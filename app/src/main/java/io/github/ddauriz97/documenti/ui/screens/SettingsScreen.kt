@@ -125,6 +125,7 @@ fun SettingsScreen(vm: AppViewModel) {
     }
 
     var calendarName by remember { mutableStateOf(currentCalendarName(context)) }
+    var calendarId by remember { mutableStateOf(CalendarSync.savedCalendarId(context)) }
     var autoRefresh by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { autoRefresh++ }
     val autoEnabled = remember(autoRefresh) { AutoBackup.isEnabled(context) }
@@ -151,8 +152,35 @@ fun SettingsScreen(vm: AppViewModel) {
             }
         }
     }
-    val changeCalendar = rememberCalendarRequest(alwaysAsk = true) {
+    var moveTo by remember { mutableStateOf<Long?>(null) }
+    val changeCalendar = rememberCalendarRequest(alwaysAsk = true) { newId ->
+        val oldId = calendarId
         calendarName = currentCalendarName(context)
+        calendarId = newId
+        // Se prima ne era scelto un altro, propone di spostare le scadenze già inserite.
+        if (oldId != null && oldId != newId) moveTo = newId
+    }
+
+    moveTo?.let { newId ->
+        AlertDialog(
+            onDismissRequest = { moveTo = null },
+            title = { Text(stringResource(R.string.calendar_move_title)) },
+            text = { Text(stringResource(R.string.calendar_move_text)) },
+            dismissButton = { TextButton(onClick = { moveTo = null }) { Text(stringResource(R.string.calendar_move_no)) } },
+            confirmButton = { TextButton(onClick = {
+                moveTo = null
+                busy = true
+                vm.moveCalendarEvents(newId) { count ->
+                    busy = false
+                    scope.launch {
+                        snackbar.showSnackbar(
+                            if (count > 0) res.getQuantityString(R.plurals.calendar_moved_count, count, count)
+                            else context.getString(R.string.calendar_nothing_to_move),
+                        )
+                    }
+                }
+            }) { Text(stringResource(R.string.calendar_move)) } },
+        )
     }
 
     val version = remember {
@@ -298,25 +326,30 @@ fun SettingsScreen(vm: AppViewModel) {
             Card(shape = cardShape, colors = cardColors) {
                 Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.calendar_text), style = MaterialTheme.typography.bodyMedium)
-                    calendarName?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(R.string.calendar_chosen, it),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Event, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.calendar_used),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                calendarName ?: stringResource(R.string.calendar_not_chosen),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                        TextButton(onClick = changeCalendar, enabled = !busy) {
+                            Text(stringResource(if (calendarId != null) R.string.calendar_change_short else R.string.calendar_choose_short))
+                        }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                     Button(onClick = addAll, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.Event, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.calendar_add_all))
-                    }
-                    if (calendarName != null) {
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = changeCalendar, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.calendar_change))
-                        }
                     }
                 }
             }
@@ -458,9 +491,11 @@ private fun ThemeChip(label: String, icon: ImageVector, selected: Boolean, onCli
     )
 }
 
+/** Nome del calendario scelto: quello attuale se si può leggere, altrimenti quello salvato al momento della scelta. */
 private fun currentCalendarName(context: android.content.Context): String? {
     val id = CalendarSync.savedCalendarId(context) ?: return null
-    return CalendarSync.calendars(context).firstOrNull { it.id == id }?.name
+    val live = CalendarSync.calendars(context).firstOrNull { it.id == id }
+    return live?.let { calendarLabel(it) } ?: CalendarSync.savedCalendarName(context)
 }
 
 @Composable
