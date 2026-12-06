@@ -1,0 +1,56 @@
+package io.github.ddauriz97.documenti.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface PersonDao {
+    @Query("SELECT * FROM persone ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<Person>>
+
+    @Query("SELECT * FROM persone")
+    suspend fun getAll(): List<Person>
+
+    @Insert
+    suspend fun insert(person: Person): Long
+
+    @Update
+    suspend fun update(person: Person)
+
+    @Delete
+    suspend fun delete(person: Person)
+
+    @Query("DELETE FROM persone")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface DocumentDao {
+    @Query("SELECT * FROM documenti ORDER BY type, createdAt")
+    fun observeAll(): Flow<List<Document>>
+
+    @Query("SELECT * FROM documenti")
+    suspend fun getAll(): List<Document>
+
+    @Query("SELECT * FROM documenti WHERE personId = :personId")
+    suspend fun forPerson(personId: Long): List<Document>
+
+    @Insert
+    suspend fun insert(document: Document): Long
+
+    @Update
+    suspend fun update(document: Document)
+
+    @Delete
+    suspend fun delete(document: Document)
+
+    @Query("DELETE FROM documenti")
+    suspend fun deleteAll()
+
+    @Query("UPDATE documenti SET lastNotifiedDay = :day WHERE id = :id")
+    suspend fun setNotified(id: Long, day: Long)
+}

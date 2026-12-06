@@ -1,0 +1,194 @@
+package io.github.ddauriz97.documenti.backup
+
+import android.content.Context
+import android.net.Uri
+import android.util.Base64
+import androidx.room.withTransaction
+import io.github.ddauriz97.documenti.data.AppDatabase
+import io.github.ddauriz97.documenti.data.Document
+import io.github.ddauriz97.documenti.data.Person
+import io.github.ddauriz97.documenti.data.PhotoStore
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.security.SecureRandom
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+class WrongPasswordException : Exception("Password errata")
+class InvalidBackupException : Exception("File di backup non valido")
+
+/**
+ * Backup in un unico file cifrato con una password scelta dall'utente.
+ * Formato: "DOCFAM01" + sale (16) + IV (12) + AES-256-GCM(gzip(JSON)).
+ * Il file può essere ripristinato anche su un altro telefono.
+ */
+class BackupManager(
+    private val context: Context,
+    private val db: AppDatabase,
+    private val photos: PhotoStore,
+) {
+    private companion object {
+        val MAGIC = "DOCFAM01".toByteArray()
+        const val SALT_SIZE = 16
+        const val IV_SIZE = 12
+        const val ITERATIONS = 310_000
+    }
+
+    suspend fun export(uri: Uri, password: CharArray): Int {
+        val persons = db.persons().getAll()
+        val documents = db.documents().getAll()
+
+        val root = JSONObject()
+            .put("version", 1)
+            .put("createdAt", System.currentTimeMillis())
+            .put("persons", JSONArray().apply { persons.forEach { put(it.toJson()) } })
+            .put("documents", JSONArray().apply { documents.forEach { put(it.toJson()) } })
+
+        val plain = gzip(root.toString().toByteArray(Charsets.UTF_8))
+        val salt = randomBytes(SALT_SIZE)
+        val iv = randomBytes(IV_SIZE)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(128, iv))
+        val encrypted = cipher.doFinal(plain)
+
+        val out = context.contentResolver.openOutputStream(uri, "wt")
+            ?: throw IllegalStateException("Impossibile scrivere il file")
+        out.use {
+            it.write(MAGIC)
+            it.write(salt)
+            it.write(iv)
+            it.write(encrypted)
+        }
+        return documents.size
+    }
+
+    suspend fun import(uri: Uri, password: CharArray): Int {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw InvalidBackupException()
+        val header = MAGIC.size + SALT_SIZE + IV_SIZE
+        if (bytes.size <= header || !bytes.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) {
+            throw InvalidBackupException()
+        }
+        val salt = bytes.copyOfRange(MAGIC.size, MAGIC.size + SALT_SIZE)
+        val iv = bytes.copyOfRange(MAGIC.size + SALT_SIZE, header)
+
+        val plain = try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(128, iv))
+            cipher.doFinal(bytes, header, bytes.size - header)
+        } catch (e: AEADBadTagException) {
+            throw WrongPasswordException()
+        }
+
+        val root = try {
+            JSONObject(String(gunzip(plain), Charsets.UTF_8))
+        } catch (e: Exception) {
+            throw InvalidBackupException()
+        }
+
+        // Prima si legge e si valida tutto, poi si sostituiscono i dati.
+        val persons = root.getJSONArray("persons").objects().map { it.toPerson() }
+        val parsedDocs = root.getJSONArray("documents").objects().map { obj ->
+            Triple(obj.toDocument(), obj.optPhoto("front"), obj.optPhoto("back"))
+        }
+
+        val oldPhotoFiles = photos.allNames()
+        val newPhotoFiles = mutableListOf<String>()
+        try {
+            val documents = parsedDocs.map { (doc, front, back) ->
+                val frontName = front?.let { photos.save(it) }?.also { newPhotoFiles += it }
+                val backName = back?.let { photos.save(it) }?.also { newPhotoFiles += it }
+                doc.copy(frontPhoto = frontName, backPhoto = backName, lastNotifiedDay = null)
+            }
+            db.withTransaction {
+                db.documents().deleteAll()
+                db.persons().deleteAll()
+                persons.forEach { db.persons().insert(it) }
+                documents.forEach { db.documents().insert(it) }
+            }
+        } catch (e: Exception) {
+            newPhotoFiles.forEach { photos.delete(it) }
+            throw e
+        }
+        oldPhotoFiles.forEach { photos.delete(it) }
+        return parsedDocs.size
+    }
+
+    private fun Person.toJson() = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("fiscalCode", fiscalCode)
+        .put("colorIndex", colorIndex)
+        .put("createdAt", createdAt)
+
+    private fun JSONObject.toPerson() = Person(
+        id = getLong("id"),
+        name = getString("name"),
+        fiscalCode = optString("fiscalCode", ""),
+        colorIndex = optInt("colorIndex", 0),
+        createdAt = optLong("createdAt", System.currentTimeMillis()),
+    )
+
+    private fun Document.toJson(): JSONObject {
+        val obj = JSONObject()
+            .put("id", id)
+            .put("personId", personId)
+            .put("type", type)
+            .put("customTitle", customTitle)
+            .put("number", number)
+            .put("issuedBy", issuedBy)
+            .put("reminderDays", reminderDays)
+            .put("notes", notes)
+            .put("createdAt", createdAt)
+        issueDate?.let { obj.put("issueDate", it) }
+        expiryDate?.let { obj.put("expiryDate", it) }
+        frontPhoto?.let { photos.load(it) }?.let { obj.put("front", Base64.encodeToString(it, Base64.NO_WRAP)) }
+        backPhoto?.let { photos.load(it) }?.let { obj.put("back", Base64.encodeToString(it, Base64.NO_WRAP)) }
+        return obj
+    }
+
+    private fun JSONObject.toDocument() = Document(
+        id = getLong("id"),
+        personId = getLong("personId"),
+        type = getString("type"),
+        customTitle = optString("customTitle", ""),
+        number = optString("number", ""),
+        issuedBy = optString("issuedBy", ""),
+        issueDate = optNullableLong("issueDate"),
+        expiryDate = optNullableLong("expiryDate"),
+        reminderDays = optInt("reminderDays", 60),
+        notes = optString("notes", ""),
+        createdAt = optLong("createdAt", System.currentTimeMillis()),
+    )
+
+    private fun JSONObject.optNullableLong(key: String): Long? =
+        if (has(key) && !isNull(key)) getLong(key) else null
+
+    private fun JSONObject.optPhoto(key: String): ByteArray? =
+        if (has(key) && !isNull(key)) Base64.decode(getString(key), Base64.NO_WRAP) else null
+
+    private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+
+    private fun deriveKey(password: CharArray, salt: ByteArray): SecretKeySpec {
+        val spec = PBEKeySpec(password, salt, ITERATIONS, 256)
+        val keyBytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        spec.clearPassword()
+        return SecretKeySpec(keyBytes, "AES")
+    }
+
+    private fun randomBytes(size: Int) = ByteArray(size).also { SecureRandom().nextBytes(it) }
+
+    private fun gzip(data: ByteArray): ByteArray =
+        ByteArrayOutputStream().also { bos -> GZIPOutputStream(bos).use { it.write(data) } }.toByteArray()
+
+    private fun gunzip(data: ByteArray): ByteArray =
+        GZIPInputStream(ByteArrayInputStream(data)).use { it.readBytes() }
+}
