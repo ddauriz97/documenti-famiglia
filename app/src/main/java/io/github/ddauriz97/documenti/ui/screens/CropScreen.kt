@@ -64,7 +64,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val Accent = Color(0xFF4FD1C5)
+private val Accent = Color(0xFF6CB8FF)
 private const val INSET = 0.06f
 
 private fun defaultCorners() = listOf(

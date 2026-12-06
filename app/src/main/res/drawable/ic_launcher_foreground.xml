@@ -10,19 +10,19 @@
         android:pathData="M31,37h46a7,7 0 0 1 7,7v22a7,7 0 0 1 -7,7h-46a7,7 0 0 1 -7,-7v-22a7,7 0 0 1 7,-7z" />
     <!-- Foto -->
     <path
-        android:fillColor="#1F5F5B"
+        android:fillColor="#1C7ED7"
         android:pathData="M41,52m-5.5,0a5.5,5.5 0 1,0 11,0a5.5,5.5 0 1,0 -11,0" />
     <path
-        android:fillColor="#1F5F5B"
+        android:fillColor="#1C7ED7"
         android:pathData="M32,67a9,8 0 0 1 18,0z" />
     <!-- Righe di testo -->
     <path
-        android:fillColor="#1F5F5B"
+        android:fillColor="#1C7ED7"
         android:pathData="M56,47h20a2,2 0 0 1 0,4h-20a2,2 0 0 1 0,-4z" />
     <path
-        android:fillColor="#8FBFBA"
+        android:fillColor="#9CC8F0"
         android:pathData="M56,55h15a1.5,1.5 0 0 1 0,3h-15a1.5,1.5 0 0 1 0,-3z" />
     <path
-        android:fillColor="#8FBFBA"
+        android:fillColor="#9CC8F0"
         android:pathData="M56,62h10a1.5,1.5 0 0 1 0,3h-10a1.5,1.5 0 0 1 0,-3z" />
 </vector>

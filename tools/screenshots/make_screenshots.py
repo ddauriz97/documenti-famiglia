@@ -25,20 +25,20 @@ OUT = os.path.join(ROOT, 'docs', 'screenshots')
 W, H = 393, 852
 
 LIGHT = dict(
-    primary='#1B6A63', onPrimary='#FFFFFF', primaryContainer='#A3F2E8', onPrimaryContainer='#00201D',
-    secondaryContainer='#CCE8E4', onSecondaryContainer='#051F1D', tertiary='#8B5000',
+    primary='#1A73C8', onPrimary='#FFFFFF', primaryContainer='#D3E4FF', onPrimaryContainer='#001C3A',
+    secondaryContainer='#D7E3F7', onSecondaryContainer='#101C2B', tertiary='#8B5000',
     tertiaryContainer='#FFDCBE', onTertiaryContainer='#2C1600', error='#BA1A1A', errorContainer='#FFDAD6',
-    bg='#F5FAF8', onSurface='#171D1C', onSurfaceVariant='#3F4947', outline='#6F7977', outlineVariant='#BEC9C6',
-    low='#EDF4F2', cont='#E7EEEC', high='#E1E8E6', highest='#DCE3E1', lowest='#FFFFFF',
-    heroA='#1B6A63', heroB='#2E9C8C',
+    bg='#F8F9FF', onSurface='#191C20', onSurfaceVariant='#43474E', outline='#73777F', outlineVariant='#C3C7CF',
+    low='#F1F4FA', cont='#EBEEF5', high='#E5E8EF', highest='#DFE2E9', lowest='#FFFFFF',
+    heroA='#1A73C8', heroB='#35A0E8',
 )
 DARK = dict(
-    primary='#87D6CC', onPrimary='#003733', primaryContainer='#00504A', onPrimaryContainer='#A3F2E8',
-    secondaryContainer='#324B48', onSecondaryContainer='#CCE8E4', tertiary='#FFB870',
+    primary='#9ECAFF', onPrimary='#003258', primaryContainer='#00497D', onPrimaryContainer='#D1E4FF',
+    secondaryContainer='#3B4858', onSecondaryContainer='#D7E3F7', tertiary='#FFB870',
     tertiaryContainer='#693C00', onTertiaryContainer='#FFDCBE', error='#FFB4AB', errorContainer='#93000A',
-    bg='#0E1514', onSurface='#DEE4E2', onSurfaceVariant='#BEC9C6', outline='#899390', outlineVariant='#3F4947',
-    low='#161D1C', cont='#1B2120', high='#252B2A', highest='#303635', lowest='#090F0F',
-    heroA='#0F4A45', heroB='#1E6B62',
+    bg='#111418', onSurface='#E1E2E8', onSurfaceVariant='#C3C7CF', outline='#8D9199', outlineVariant='#43474E',
+    low='#191C20', cont='#1D2024', high='#272A2F', highest='#32353A', lowest='#0C0E12',
+    heroA='#0B3D6E', heroB='#1A5C9A',
 )
 AVATARS = ['#2E7D6F', '#5C6BC0', '#D9764A', '#8E5BA8', '#3D8FC7', '#C2547A']
 
@@ -63,7 +63,7 @@ def icon(name, size=24, color='currentColor', extra=''):
     return svg
 
 
-def cards_illustration(w, h, card='#FFFFFF', accent='#1B6A63', badge='#FFB870', warning=False):
+def cards_illustration(w, h, card='#FFFFFF', accent='#1A73C8', badge='#FFB870', warning=False):
     """Stesso disegno di CardsIllustration in Components.kt."""
     card_w = w * 0.72
     card_h = card_w / 1.586
@@ -104,11 +104,11 @@ def cards_illustration(w, h, card='#FFFFFF', accent='#1B6A63', badge='#FFB870', 
 
 def app_icon(size):
     """L'icona dell'app (ic_launcher_foreground su sfondo verde petrolio)."""
-    return f'''<svg width="{size}" height="{size}" viewBox="18 18 72 72"><rect x="18" y="18" width="72" height="72" rx="20" fill="#1F5F5B"/>
+    return f'''<svg width="{size}" height="{size}" viewBox="18 18 72 72"><rect x="18" y="18" width="72" height="72" rx="20" fill="#1C7ED7"/>
 <path fill="#FFFFFF" d="M31,37h46a7,7 0 0 1 7,7v22a7,7 0 0 1 -7,7h-46a7,7 0 0 1 -7,-7v-22a7,7 0 0 1 7,-7z"/>
-<path fill="#1F5F5B" d="M41,52m-5.5,0a5.5,5.5 0 1,0 11,0a5.5,5.5 0 1,0 -11,0"/><path fill="#1F5F5B" d="M32,67a9,8 0 0 1 18,0z"/>
-<path fill="#1F5F5B" d="M56,47h20a2,2 0 0 1 0,4h-20a2,2 0 0 1 0,-4z"/><path fill="#8FBFBA" d="M56,55h15a1.5,1.5 0 0 1 0,3h-15a1.5,1.5 0 0 1 0,-3z"/>
-<path fill="#8FBFBA" d="M56,62h10a1.5,1.5 0 0 1 0,3h-10a1.5,1.5 0 0 1 0,-3z"/></svg>'''
+<path fill="#1C7ED7" d="M41,52m-5.5,0a5.5,5.5 0 1,0 11,0a5.5,5.5 0 1,0 -11,0"/><path fill="#1C7ED7" d="M32,67a9,8 0 0 1 18,0z"/>
+<path fill="#1C7ED7" d="M56,47h20a2,2 0 0 1 0,4h-20a2,2 0 0 1 0,-4z"/><path fill="#9CC8F0" d="M56,55h15a1.5,1.5 0 0 1 0,3h-15a1.5,1.5 0 0 1 0,-3z"/>
+<path fill="#9CC8F0" d="M56,62h10a1.5,1.5 0 0 1 0,3h-10a1.5,1.5 0 0 1 0,-3z"/></svg>'''
 
 
 _FONT_CACHE = {}
@@ -365,18 +365,18 @@ def screen_crop(lang, c):
              f'background:radial-gradient(circle at 30% 25%,#B08B66,#6E5037 75%);overflow:hidden">'
              f'<div style="position:absolute;inset:0;background:repeating-linear-gradient(8deg,rgba(255,255,255,.04) 0 3px,transparent 3px 14px)"></div>'
              f'<div style="position:absolute;left:0;top:{-top}px">{card}</div></div>')
-    handles = ''.join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="#fff"/><circle cx="{x:.1f}" cy="{y:.1f}" r="8" fill="#4FD1C5"/>' for x, y in corners)
+    handles = ''.join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="#fff"/><circle cx="{x:.1f}" cy="{y:.1f}" r="8" fill="#6CB8FF"/>' for x, y in corners)
     quad = ' '.join(f'{"M" if i == 0 else "L"}{x:.1f},{y:.1f}' for i, (x, y) in enumerate(corners)) + 'z'
     overlay = f'''<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}">
 <path fill-rule="evenodd" fill="rgba(0,0,0,.6)" d="M0,{top}h{W}v{bottom - top}h-{W}z {quad}"/>
-<polygon points="{pts}" fill="none" stroke="#4FD1C5" stroke-width="2"/>{handles}</svg>'''
+<polygon points="{pts}" fill="none" stroke="#6CB8FF" stroke-width="2"/>{handles}</svg>'''
     return f'''<div class="screen" style="background:#000;color:#fff">{status_bar(dict(LIGHT, onSurface='#fff'))}
 <div class="bodyM" style="text-align:center;padding:16px 24px">{t('crop_instructions', lang)}</div>
 {scene}{overlay}
 <div class="row" style="position:absolute;left:12px;right:12px;bottom:28px;justify-content:space-between">
  <span class="labelL" style="padding:10px 12px">{t('cancel', lang)}</span>
  <span class="row" style="gap:8px"><span class="ib" style="color:#fff">{icon('rotate_right')}</span><span class="ib" style="color:#fff">{icon('fullscreen')}</span></span>
- <span class="row labelL" style="background:#4FD1C5;color:#000;border-radius:999px;height:40px;padding:0 20px 0 16px;gap:6px">{icon('check', 20, '#000')}{t('done', lang)}</span></div>
+ <span class="row labelL" style="background:#6CB8FF;color:#000;border-radius:999px;height:40px;padding:0 20px 0 16px;gap:6px">{icon('check', 20, '#000')}{t('done', lang)}</span></div>
 <div class="navbar" style="background:#fff"></div></div>'''
 
 
@@ -415,7 +415,7 @@ def banner(lang, shots):
              else ['Nessun server, niente internet', 'Tutto cifrato', 'Facile da usare'])
     chip_icons = ['cloud_off', 'lock', 'check']
     chip_html = ''.join(f'<span class="row" style="gap:8px;background:rgba(255,255,255,.14);border-radius:999px;padding:8px 16px;font-size:17px;font-weight:600">{icon(i, 20, "#fff")}{ch}</span>' for i, ch in zip(chip_icons, chips))
-    return f'''<div style="width:1280px;height:640px;position:relative;overflow:hidden;background:linear-gradient(130deg,#0F4A45,#1B6A63 45%,#2E9C8C);color:#fff;font-family:Jakarta">
+    return f'''<div style="width:1280px;height:640px;position:relative;overflow:hidden;background:linear-gradient(130deg,#0B3D6E,#1A73C8 45%,#35A0E8);color:#fff;font-family:Jakarta">
 <div style="position:absolute;right:-120px;top:-160px;width:560px;height:560px;border-radius:50%;background:rgba(255,255,255,.06)"></div>
 <div style="position:absolute;left:72px;top:96px;width:600px">
  <div class="row" style="gap:18px">{app_icon(76)}<div style="font-size:46px;font-weight:800;line-height:52px">{title}</div></div>

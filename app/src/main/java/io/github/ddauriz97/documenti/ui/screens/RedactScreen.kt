@@ -50,7 +50,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val RedactAccent = Color(0xFF4FD1C5)
+private val RedactAccent = Color(0xFF6CB8FF)
 
 /**
  * Oscuramento prima della condivisione: per ogni immagine si trascina il dito

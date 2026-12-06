@@ -234,8 +234,8 @@ private fun HomeHero(
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.red < 0.5f
-    val start = if (dark) Color(0xFF0F4A45) else Color(0xFF1B6A63)
-    val end = if (dark) Color(0xFF1E6B62) else Color(0xFF2E9C8C)
+    val start = if (dark) Color(0xFF0B3D6E) else Color(0xFF1A73C8)
+    val end = if (dark) Color(0xFF1A5C9A) else Color(0xFF35A0E8)
     val onHero = Color.White
     val counts = buildList {
         if (familyCount > 0) add(pluralStringResource(R.plurals.hero_people, familyCount, familyCount))
