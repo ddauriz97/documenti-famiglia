@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +74,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -774,24 +777,17 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
             if (drafts.isNotEmpty()) {
                 AttachmentGrid(vm, drafts.toList(), onRemove = { drafts.remove(it) })
             }
+            // Icona sopra il testo: i nomi stanno interi anche su schermi stretti e in altre lingue.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { openCamera(SLOT_EXTRA) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Outlined.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.add_page_camera), modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+                AddTile(Icons.Outlined.AddAPhoto, stringResource(R.string.add_page_camera), Modifier.weight(1f)) {
+                    openCamera(SLOT_EXTRA)
                 }
-                OutlinedButton(onClick = { openGallery(SLOT_EXTRA) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.add_page_gallery), modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+                AddTile(Icons.Outlined.PhotoLibrary, stringResource(R.string.add_page_gallery), Modifier.weight(1f)) {
+                    openGallery(SLOT_EXTRA)
                 }
-                OutlinedButton(
-                    onClick = {
-                        AppLock.externalActivity = true
-                        pickPdf.launch(arrayOf("application/pdf"))
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.add_pdf), modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+                AddTile(Icons.Outlined.PictureAsPdf, stringResource(R.string.add_pdf), Modifier.weight(1f)) {
+                    AppLock.externalActivity = true
+                    pickPdf.launch(arrayOf("application/pdf"))
                 }
             }
 
@@ -927,6 +923,22 @@ private fun PhotoSlot(
             if (name != null) {
                 IconButton(onClick = onCrop) { Icon(Icons.Outlined.Crop, contentDescription = stringResource(R.string.crop_photo_x, label)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun AddTile(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 12.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
         }
     }
 }

@@ -159,7 +159,7 @@
     <string name="cf_found_title">Codice fiscale trovato</string>
     <string name="cf_found_text">Dal codice a barre ho letto %1$s. Vuoi salvarlo nella scheda di %2$s?</string>
     <string name="cf_found_current">Ora c\'è: %1$s</string>
-    <string name="add_page_camera">Pagina</string>
+    <string name="add_page_camera">Fotocamera</string>
     <string name="add_page_gallery">Galleria</string>
     <string name="add_pdf">PDF</string>
     <string name="image_unreadable">Non riesco a leggere questa immagine</string>

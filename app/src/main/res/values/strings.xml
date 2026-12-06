@@ -159,7 +159,7 @@
     <string name="cf_found_title">Tax code found</string>
     <string name="cf_found_text">From the barcode I read %1$s. Save it to %2$s\'s profile?</string>
     <string name="cf_found_current">Currently: %1$s</string>
-    <string name="add_page_camera">Page</string>
+    <string name="add_page_camera">Camera</string>
     <string name="add_page_gallery">Gallery</string>
     <string name="add_pdf">PDF</string>
     <string name="image_unreadable">Can\'t read this image</string>

@@ -40,7 +40,7 @@ s('cf_already_ok', 'The tax code in the profile is already correct', 'Il codice 
 s('cf_found_title', 'Tax code found', 'Codice fiscale trovato')
 s('cf_found_text', "From the barcode I read %1$s. Save it to %2$s's profile?", 'Dal codice a barre ho letto %1$s. Vuoi salvarlo nella scheda di %2$s?')
 s('cf_found_current', 'Currently: %1$s', "Ora c'è: %1$s")
-s('add_page_camera', 'Page', 'Pagina'); s('add_page_gallery', 'Gallery', 'Galleria'); s('add_pdf', 'PDF', 'PDF')
+s('add_page_camera', 'Camera', 'Fotocamera'); s('add_page_gallery', 'Gallery', 'Galleria'); s('add_pdf', 'PDF', 'PDF')
 s('image_unreadable', "Can't read this image", 'Non riesco a leggere questa immagine')
 s('pdf_invalid', 'Not a valid PDF', 'PDF non valido')
 s('pdf_too_big', 'PDF too large (max 25 MB)', 'PDF troppo grande (massimo 25 MB)')
