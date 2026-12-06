@@ -19,6 +19,8 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        // Lingue dell'app: anche i testi delle librerie (es. il calendario) restano coerenti.
+        resourceConfigurations += listOf("en", "it")
     }
 
     signingConfigs {

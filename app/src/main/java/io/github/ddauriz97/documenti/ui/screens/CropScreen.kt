@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.RotateRight
+import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -234,7 +234,7 @@ fun CropScreen(source: Bitmap, onCancel: () -> Unit, onConfirm: (Bitmap) -> Unit
             TextButton(onClick = onCancel, enabled = !working) { Text(stringResource(R.string.cancel), color = Color.White) }
             Row {
                 IconButton(onClick = { bitmap = Images.rotate(bitmap, 90f) }, enabled = !working) {
-                    Icon(Icons.Outlined.RotateRight, contentDescription = stringResource(R.string.rotate), tint = Color.White)
+                    Icon(Icons.AutoMirrored.Outlined.RotateRight, contentDescription = stringResource(R.string.rotate), tint = Color.White)
                 }
                 IconButton(onClick = { corners = fullCorners() }, enabled = !working) {
                     Icon(Icons.Outlined.Fullscreen, contentDescription = stringResource(R.string.use_whole_photo), tint = Color.White)
