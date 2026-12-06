@@ -23,6 +23,7 @@ class ExpiryWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val today = LocalDate.now().toEpochDay()
 
         for (doc in db.documents().getAll()) {
+            if (doc.archivedAt != null) continue
             val expiry = doc.expiryDate ?: continue
             if (doc.reminderDays <= 0) continue
             val daysLeft = expiry - today

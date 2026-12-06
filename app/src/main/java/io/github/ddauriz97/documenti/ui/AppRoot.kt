@@ -21,10 +21,12 @@ import io.github.ddauriz97.documenti.ui.screens.DocumentDetailScreen
 import io.github.ddauriz97.documenti.ui.screens.DocumentEditScreen
 import io.github.ddauriz97.documenti.ui.screens.HomeScreen
 import io.github.ddauriz97.documenti.ui.screens.LockScreen
+import io.github.ddauriz97.documenti.ui.screens.PdfViewerScreen
 import io.github.ddauriz97.documenti.ui.screens.PersonDetailScreen
 import io.github.ddauriz97.documenti.ui.screens.PersonEditScreen
 import io.github.ddauriz97.documenti.ui.screens.PhotoViewerScreen
 import io.github.ddauriz97.documenti.ui.screens.SettingsScreen
+import io.github.ddauriz97.documenti.ui.screens.TravelScreen
 
 @Composable
 fun AppRoot(
@@ -53,11 +55,13 @@ fun AppRoot(
                     when (screen) {
                         Screen.Home -> HomeScreen(vm)
                         is Screen.PersonDetail -> PersonDetailScreen(vm, screen.personId)
-                        is Screen.PersonEdit -> PersonEditScreen(vm, screen.personId)
+                        is Screen.PersonEdit -> PersonEditScreen(vm, screen.personId, screen.vehicle)
                         is Screen.DocumentDetail -> DocumentDetailScreen(vm, screen.documentId)
-                        is Screen.DocumentEdit -> DocumentEditScreen(vm, screen.documentId, screen.personId)
+                        is Screen.DocumentEdit -> DocumentEditScreen(vm, screen.documentId, screen.personId, screen.renewOf)
                         Screen.Settings -> SettingsScreen(vm)
                         is Screen.PhotoViewer -> PhotoViewerScreen(vm, screen.photo)
+                        Screen.Travel -> TravelScreen(vm)
+                        is Screen.PdfViewer -> PdfViewerScreen(vm, screen.file, screen.title)
                     }
                 }
             }

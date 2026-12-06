@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +56,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import io.github.ddauriz97.documenti.backup.AutoBackup
 import io.github.ddauriz97.documenti.backup.InvalidBackupException
 import io.github.ddauriz97.documenti.backup.WrongPasswordException
 import io.github.ddauriz97.documenti.calendar.CalendarSync
@@ -99,6 +103,16 @@ fun SettingsScreen(vm: AppViewModel) {
     }
 
     var calendarName by remember { mutableStateOf(currentCalendarName(context)) }
+    var autoRefresh by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { autoRefresh++ }
+    val autoEnabled = remember(autoRefresh) { AutoBackup.isEnabled(context) }
+    val autoFolder = remember(autoRefresh) { AutoBackup.folderName(context) }
+    val autoLast = remember(autoRefresh) { AutoBackup.lastBackup(context) }
+    val autoError = remember(autoRefresh) { AutoBackup.lastError(context) }
+    var pendingFolder by remember { mutableStateOf<Uri?>(null) }
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        pendingFolder = uri
+    }
     val addAll = rememberCalendarRequest { calendarId ->
         calendarName = currentCalendarName(context)
         busy = true
@@ -175,6 +189,57 @@ fun SettingsScreen(vm: AppViewModel) {
                 }
             }
 
+            SectionTitle("Backup automatico")
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(16.dp)) {
+                    if (autoEnabled) {
+                        Text(
+                            "Ogni settimana salvo un backup cifrato nella cartella \"${autoFolder ?: "scelta"}\" " +
+                                "e tengo gli ultimi 4.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            when {
+                                autoError != null -> "Ultimo tentativo non riuscito: $autoError"
+                                autoLast != null -> "Ultimo backup: " + java.text.DateFormat.getDateTimeInstance(
+                                    java.text.DateFormat.MEDIUM,
+                                    java.text.DateFormat.SHORT,
+                                    java.util.Locale.ITALIAN,
+                                ).format(java.util.Date(autoLast))
+                                else -> "Primo backup in corso…"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (autoError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                AutoBackup.runNow(context)
+                                scope.launch { snackbar.showSnackbar("Backup avviato") }
+                            }, modifier = Modifier.weight(1f)) { Text("Fallo ora") }
+                            OutlinedButton(onClick = {
+                                AutoBackup.disable(context)
+                                autoRefresh++
+                            }, modifier = Modifier.weight(1f)) { Text("Disattiva") }
+                        }
+                    } else {
+                        Text(
+                            "Scegli una cartella del telefono (meglio se sincronizzata con il tuo cloud o un computer) " +
+                                "e una password: ogni settimana ci salvo un backup cifrato, senza che tu debba ricordartelo.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = {
+                            AppLock.externalActivity = true
+                            folderLauncher.launch(null)
+                        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                            Text("Attiva backup automatico")
+                        }
+                    }
+                }
+            }
+
             SectionTitle("Calendario")
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(16.dp)) {
@@ -238,6 +303,24 @@ fun SettingsScreen(vm: AppViewModel) {
                 exportPassword = password
                 AppLock.externalActivity = true
                 exportLauncher.launch("documenti-backup-${LocalDate.now()}.docfam")
+            },
+        )
+    }
+
+    pendingFolder?.let { folder ->
+        PasswordDialog(
+            title = "Password dei backup automatici",
+            message = "Scegli una password di almeno 8 caratteri e annotala: servirà per ripristinare i backup.",
+            confirmTwice = true,
+            onDismiss = { pendingFolder = null },
+            onConfirm = { password ->
+                pendingFolder = null
+                val ok = runCatching { AutoBackup.enable(context, folder, password) }.isSuccess
+                password.fill('\u0000')
+                autoRefresh++
+                scope.launch {
+                    snackbar.showSnackbar(if (ok) "Backup automatico attivato" else "Non posso usare questa cartella, scegline un'altra")
+                }
             },
         )
     }

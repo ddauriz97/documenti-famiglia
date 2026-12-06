@@ -12,18 +12,20 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
 import io.github.ddauriz97.documenti.util.safeFileName
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.min
 
-/** Un documento pronto per la condivisione: foto già decifrate e ridotte. */
+/** Un documento pronto per la condivisione: immagini già decifrate (fronte, retro, pagine, PDF). */
 class ShareEntry(
     val title: String,
     val personName: String,
-    val front: Bitmap?,
-    val back: Bitmap?,
+    val images: List<ShareImage>,
     val details: List<String>,
 )
+
+class ShareImage(val label: String, val bitmap: Bitmap)
 
 /**
  * Le copie decifrate da condividere vengono scritte in una cartella temporanea
@@ -33,6 +35,7 @@ object Sharing {
     private const val PAGE_W = 595 // A4 in punti
     private const val PAGE_H = 842
     private const val MARGIN = 40f
+    private const val GAP = 18f
 
     private fun dir(context: Context) = File(context.cacheDir, "condivisi")
 
@@ -45,7 +48,10 @@ object Sharing {
         mkdirs()
     }
 
-    /** Un PDF A4: una pagina per documento, fronte e retro uno sotto l'altro. */
+    /**
+     * Un PDF A4 con i documenti uno dopo l'altro: le immagini vengono messe
+     * in pagina finché c'è spazio (fronte e retro di una tessera stanno insieme).
+     */
     fun buildPdf(context: Context, entries: List<ShareEntry>, fileName: String): File {
         val pdf = PdfDocument()
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -58,33 +64,39 @@ object Sharing {
             textSize = 11f
         }
         val imagePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        val boxW = PAGE_W - 2 * MARGIN
+        var pageNumber = 0
 
-        entries.forEachIndexed { index, entry ->
-            val page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, index + 1).create())
-            val canvas = page.canvas
-            var y = MARGIN + 14f
+        entries.forEach { entry ->
             val heading = if (entry.personName.isNotBlank()) "${entry.title} — ${entry.personName}" else entry.title
-            canvas.drawText(heading, MARGIN, y, titlePaint)
+            var page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, ++pageNumber).create())
+            var y = MARGIN + 14f
+            page.canvas.drawText(heading, MARGIN, y, titlePaint)
             y += 24f
 
-            val images = listOfNotNull(entry.front, entry.back)
-            if (images.isEmpty()) {
+            if (entry.images.isEmpty()) {
                 entry.details.forEach {
-                    canvas.drawText(it, MARGIN, y, textPaint)
+                    page.canvas.drawText(it, MARGIN, y, textPaint)
                     y += 18f
                 }
-            } else {
-                val gap = 20f
-                val boxW = PAGE_W - 2 * MARGIN
-                val boxH = min(360f, (PAGE_H - y - MARGIN - gap * (images.size - 1)) / images.size)
-                images.forEach { bmp ->
-                    val scale = min(boxW / bmp.width, boxH / bmp.height)
-                    val w = bmp.width * scale
-                    val h = bmp.height * scale
-                    val left = MARGIN + (boxW - w) / 2f
-                    canvas.drawBitmap(bmp, null, RectF(left, y, left + w, y + h), imagePaint)
-                    y += h + gap
+            }
+
+            val maxH = PAGE_H - MARGIN - (MARGIN + 38f)
+            entry.images.forEach { image ->
+                val bmp = image.bitmap
+                val scale = min(boxW / bmp.width, maxH / bmp.height)
+                val w = bmp.width * scale
+                val h = bmp.height * scale
+                if (y + h > PAGE_H - MARGIN) {
+                    pdf.finishPage(page)
+                    page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, ++pageNumber).create())
+                    y = MARGIN + 14f
+                    page.canvas.drawText("$heading (segue)", MARGIN, y, titlePaint)
+                    y += 24f
                 }
+                val left = MARGIN + (boxW - w) / 2f
+                page.canvas.drawBitmap(bmp, null, RectF(left, y, left + w, y + h), imagePaint)
+                y += h + GAP
             }
             pdf.finishPage(page)
         }
@@ -95,15 +107,20 @@ object Sharing {
         return file
     }
 
-    /** Le foto come file JPEG separati. */
-    fun writeImages(context: Context, images: List<Pair<String, ByteArray>>): List<File> {
+    /** Le immagini come file JPEG separati. */
+    fun writeImages(context: Context, images: List<Pair<String, Bitmap>>): List<File> {
         val folder = freshDir(context)
         val used = mutableSetOf<String>()
-        return images.map { (name, bytes) ->
-            var base = safeFileName(name)
+        return images.map { (name, bitmap) ->
+            val base = safeFileName(name)
+            var candidate = base
             var n = 2
-            while (!used.add(base)) base = safeFileName(name) + " $n".also { n++ }
-            File(folder, "$base.jpg").apply { writeBytes(bytes) }
+            while (!used.add(candidate)) candidate = "$base ${n++}"
+            val bytes = ByteArrayOutputStream().use {
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it)
+                it.toByteArray()
+            }
+            File(folder, "$candidate.jpg").apply { writeBytes(bytes) }
         }
     }
 

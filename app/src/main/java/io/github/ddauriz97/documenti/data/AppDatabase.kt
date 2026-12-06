@@ -9,10 +9,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.ddauriz97.documenti.security.KeyManager
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
-@Database(entities = [Person::class, Document::class], version = 2, exportSchema = false)
+@Database(entities = [Person::class, Document::class, Attachment::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun persons(): PersonDao
     abstract fun documents(): DocumentDao
+    abstract fun attachments(): AttachmentDao
 
     companion object {
         @Volatile
@@ -29,6 +30,41 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val textColumns = listOf(
+                    "kind", "firstName", "lastName", "sex", "birthPlace", "birthPlaceCode",
+                    "bloodType", "allergies", "medications", "exemptions", "doctor", "doctorPhone",
+                    "emergencyContact", "emergencyPhone", "healthNotes", "plate",
+                )
+                textColumns.forEach { db.execSQL("ALTER TABLE `persone` ADD COLUMN `$it` TEXT") }
+                db.execSQL("ALTER TABLE `persone` ADD COLUMN `birthDate` INTEGER")
+                // Il vecchio campo unico "nome" viene diviso al primo spazio: si può correggere a mano.
+                db.execSQL(
+                    """
+                    UPDATE `persone` SET
+                        `firstName` = CASE WHEN instr(trim(`name`), ' ') > 0
+                            THEN substr(trim(`name`), 1, instr(trim(`name`), ' ') - 1) ELSE trim(`name`) END,
+                        `lastName` = CASE WHEN instr(trim(`name`), ' ') > 0
+                            THEN trim(substr(trim(`name`), instr(trim(`name`), ' ') + 1)) ELSE '' END
+                    """.trimIndent(),
+                )
+                db.execSQL("ALTER TABLE `documenti` ADD COLUMN `archivedAt` INTEGER")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `allegati` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`documentId` INTEGER NOT NULL, " +
+                        "`type` TEXT NOT NULL, " +
+                        "`file` TEXT NOT NULL, " +
+                        "`label` TEXT NOT NULL, " +
+                        "`position` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`documentId`) REFERENCES `documenti`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_allegati_documentId` ON `allegati` (`documentId`)")
+            }
+        }
+
         private fun build(context: Context): AppDatabase {
             System.loadLibrary("sqlcipher")
             // La password del database è casuale, generata al primo avvio e
@@ -36,7 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
             val passphrase = KeyManager.databasePassphrase(context)
             return Room.databaseBuilder(context, AppDatabase::class.java, "documenti.db")
                 .openHelperFactory(SupportOpenHelperFactory(passphrase))
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
         }
     }

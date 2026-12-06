@@ -5,10 +5,18 @@ App Android per tenere in un unico posto i documenti di tutta la famiglia
 
 ## Cosa fa
 
-- Una scheda per ogni persona, con codice fiscale e documenti
+- Una scheda per ogni persona: nome, cognome, data e luogo di nascita, codice fiscale calcolato
+  automaticamente (sempre modificabile, per i casi di omocodia) o letto dal codice a barre della tessera sanitaria
+- Scheda salute ed emergenza: gruppo sanguigno, allergie, farmaci, esenzioni, medico e contatto di emergenza
+- Veicoli con libretto, assicurazione, bollo, revisione e tagliando
 - Numero, ente di rilascio, date e foto fronte/retro di ogni documento
 - Ritaglio delle foto trascinando i quattro angoli, con raddrizzamento automatico della prospettiva
-- Condivisione in un unico PDF (fronte e retro sulla stessa pagina) o come foto separate
+- Pagine in più e allegati PDF per ogni documento
+- Storico: quando rinnovi un documento, il vecchio va in archivio
+- Condivisione in un unico PDF (fronte e retro sulla stessa pagina) o come immagini, con filigrana
+  ("Copia per check-in Hotel…") e parti oscurate
+- Controllo viaggio: validità dei documenti rispetto alla data di rientro (UE / fuori UE)
+- Backup automatico settimanale cifrato in una cartella a scelta
 - Scadenze copiate nel calendario del telefono (Google Calendar) con promemoria
 - Un tocco su un dato per copiarlo, comodo per compilare moduli online
 - Elenco dei documenti da rinnovare e notifiche prima della scadenza
@@ -35,6 +43,12 @@ Apri la pagina **Releases** del repository dal telefono, scarica l'ultimo file `
 
 Kotlin, Jetpack Compose, Material 3, Room + SQLCipher, WorkManager, AndroidX Biometric.
 Android 9 o successivo.
+
+## Dati inclusi
+
+L'elenco di comuni (anche soppressi) e Stati esteri con i codici catastali (`app/src/main/assets/luoghi.tsv`)
+deriva da [python-codicefiscale](https://github.com/fabiocaccamo/python-codicefiscale) (licenza MIT),
+che a sua volta usa i dati ANPR e ISTAT.
 
 ## Licenza
 

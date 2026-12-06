@@ -1,6 +1,13 @@
 package io.github.ddauriz97.documenti.ui.screens
 
 import android.widget.Toast
+import android.graphics.RectF
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import io.github.ddauriz97.documenti.share.ShareEntry
+import io.github.ddauriz97.documenti.util.Dates
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -46,7 +53,8 @@ import io.github.ddauriz97.documenti.ui.AppViewModel
 import kotlinx.coroutines.launch
 
 /**
- * Finestra di condivisione: scelta dei documenti (se più di uno) e del formato.
+ * Finestra di condivisione: scelta dei documenti (se più di uno), del formato,
+ * di una filigrana e, volendo, delle parti da oscurare.
  * [names] associa l'id della persona al suo nome.
  */
 @Composable
@@ -61,9 +69,49 @@ fun ShareDialog(
     val scope = rememberCoroutineScope()
     val selected = remember { mutableStateListOf<Long>().apply { addAll(preselected) } }
     var asPdf by remember { mutableStateOf(true) }
+    var watermark by remember { mutableStateOf("") }
+    var addDate by remember { mutableStateOf(true) }
+    var redact by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
+    var redactContent by remember { mutableStateOf<List<ShareEntry>?>(null) }
     val chosen = documents.filter { it.id in selected }
-    val hasPhotos = chosen.any { it.frontPhoto != null || it.backPhoto != null }
+
+    fun watermarkText(): String? {
+        val text = watermark.trim()
+        if (text.isBlank()) return null
+        return if (addDate) "$text · ${Dates.formatNumeric(Dates.today())}" else text
+    }
+
+    fun finish(content: List<ShareEntry>, redactions: List<List<RectF>>) {
+        working = true
+        scope.launch {
+            val result = vm.buildShare(content, asPdf, watermarkText(), redactions)
+            working = false
+            result.onSuccess { (files, mime) ->
+                onDismiss()
+                AppLock.externalActivity = true
+                Sharing.share(context, files, mime)
+            }.onFailure {
+                Toast.makeText(
+                    context,
+                    if (!asPdf) "I documenti scelti non hanno immagini da condividere" else "Non è stato possibile preparare i file",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    redactContent?.let { content ->
+        RedactDialog(
+            images = content.flatMap { it.images },
+            onCancel = { redactContent = null },
+            onDone = { areas ->
+                redactContent = null
+                finish(content, areas)
+            },
+        )
+        return
+    }
 
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
@@ -97,38 +145,61 @@ fun ShareDialog(
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 }
                 Text("Formato", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                FormatOption("Un unico PDF", "Fronte e retro sulla stessa pagina, un documento per pagina", asPdf) { asPdf = true }
-                FormatOption("Foto separate", "Le immagini così come sono salvate", !asPdf) { asPdf = false }
-                if (!asPdf && chosen.isNotEmpty() && !hasPhotos) {
-                    Text(
-                        "I documenti scelti non hanno foto.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                FormatOption("Un unico PDF", "Fronte e retro sulla stessa pagina, pagine e allegati a seguire", asPdf) { asPdf = true }
+                FormatOption("Immagini separate", "Una foto per ogni facciata o pagina", !asPdf) { asPdf = false }
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Text("Protezione", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = watermark,
+                    onValueChange = { watermark = it.take(60) },
+                    label = { Text("Filigrana (consigliata)") },
+                    placeholder = { Text("Es. Copia per check-in Hotel Roma") },
+                    supportingText = { Text("Scritta in trasparenza su ogni immagine: la copia non si potrà riusare per altro.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (watermark.isNotBlank()) {
+                    CheckRow("Aggiungi la data di oggi", addDate) { addDate = it }
                 }
+                CheckRow("Oscura alcune parti prima di inviare", redact) { redact = it }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = !working && chosen.isNotEmpty() && (asPdf || hasPhotos),
+                enabled = !working && chosen.isNotEmpty(),
                 onClick = {
                     working = true
                     scope.launch {
-                        val result = vm.prepareShare(chosen, asPdf)
+                        val loaded = vm.loadShareContent(chosen)
                         working = false
-                        result.onSuccess { (files, mime) ->
-                            onDismiss()
-                            AppLock.externalActivity = true
-                            Sharing.share(context, files, mime)
+                        loaded.onSuccess { content ->
+                            if (redact && content.any { it.images.isNotEmpty() }) redactContent = content else finish(content, emptyList())
                         }.onFailure {
-                            Toast.makeText(context, "Non è stato possibile preparare i file", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Non è stato possibile leggere i documenti", Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
-            ) { Text(if (working) "Preparo…" else "Condividi") }
+            ) { Text(if (working) "Preparo…" else if (redact) "Avanti" else "Condividi") }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text("Annulla") } },
     )
+}
+
+@Composable
+private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 @Composable

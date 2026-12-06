@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Base64
 import androidx.room.withTransaction
 import io.github.ddauriz97.documenti.data.AppDatabase
+import io.github.ddauriz97.documenti.data.Attachment
 import io.github.ddauriz97.documenti.data.Document
 import io.github.ddauriz97.documenti.data.Person
 import io.github.ddauriz97.documenti.data.PhotoStore
@@ -29,11 +30,12 @@ class InvalidBackupException : Exception("File di backup non valido")
  * Backup in un unico file cifrato con una password scelta dall'utente.
  * Formato: "DOCFAM01" + sale (16) + IV (12) + AES-256-GCM(gzip(JSON)).
  * Il file può essere ripristinato anche su un altro telefono.
+ * Versione 2 del JSON: aggiunge i dati anagrafici e sanitari, i veicoli, l'archivio e gli allegati.
  */
 class BackupManager(
     private val context: Context,
     private val db: AppDatabase,
-    private val photos: PhotoStore,
+    private val files: PhotoStore,
 ) {
     private companion object {
         val MAGIC = "DOCFAM01".toByteArray()
@@ -45,12 +47,14 @@ class BackupManager(
     suspend fun export(uri: Uri, password: CharArray): Int {
         val persons = db.persons().getAll()
         val documents = db.documents().getAll()
+        val attachments = db.attachments().getAll()
 
         val root = JSONObject()
-            .put("version", 1)
+            .put("version", 2)
             .put("createdAt", System.currentTimeMillis())
             .put("persons", JSONArray().apply { persons.forEach { put(it.toJson()) } })
             .put("documents", JSONArray().apply { documents.forEach { put(it.toJson()) } })
+            .put("attachments", JSONArray().apply { attachments.forEach { a -> a.toJson()?.let { put(it) } } })
 
         val plain = gzip(root.toString().toByteArray(Charsets.UTF_8))
         val salt = randomBytes(SALT_SIZE)
@@ -97,28 +101,38 @@ class BackupManager(
         // Prima si legge e si valida tutto, poi si sostituiscono i dati.
         val persons = root.getJSONArray("persons").objects().map { it.toPerson() }
         val parsedDocs = root.getJSONArray("documents").objects().map { obj ->
-            Triple(obj.toDocument(), obj.optPhoto("front"), obj.optPhoto("back"))
+            Triple(obj.toDocument(), obj.optData("front"), obj.optData("back"))
         }
+        val parsedAttachments = root.optJSONArray("attachments")?.objects()?.mapNotNull { obj ->
+            obj.optData("data")?.let { obj.toAttachment() to it }
+        }.orEmpty()
 
-        val oldPhotoFiles = photos.allNames()
-        val newPhotoFiles = mutableListOf<String>()
+        val oldFiles = files.allNames()
+        val newFiles = mutableListOf<String>()
+        fun store(data: ByteArray): String = files.save(data).also { newFiles += it }
         try {
             val documents = parsedDocs.map { (doc, front, back) ->
-                val frontName = front?.let { photos.save(it) }?.also { newPhotoFiles += it }
-                val backName = back?.let { photos.save(it) }?.also { newPhotoFiles += it }
-                doc.copy(frontPhoto = frontName, backPhoto = backName, lastNotifiedDay = null)
+                doc.copy(
+                    frontPhoto = front?.let { store(it) },
+                    backPhoto = back?.let { store(it) },
+                    lastNotifiedDay = null,
+                    calendarEvents = null,
+                )
             }
+            val attachments = parsedAttachments.map { (a, data) -> a.copy(file = store(data)) }
             db.withTransaction {
+                db.attachments().deleteAll()
                 db.documents().deleteAll()
                 db.persons().deleteAll()
                 persons.forEach { db.persons().insert(it) }
                 documents.forEach { db.documents().insert(it) }
+                attachments.forEach { db.attachments().insert(it) }
             }
         } catch (e: Exception) {
-            newPhotoFiles.forEach { photos.delete(it) }
+            newFiles.forEach { files.delete(it) }
             throw e
         }
-        oldPhotoFiles.forEach { photos.delete(it) }
+        oldFiles.forEach { files.delete(it) }
         return parsedDocs.size
     }
 
@@ -128,6 +142,23 @@ class BackupManager(
         .put("fiscalCode", fiscalCode)
         .put("colorIndex", colorIndex)
         .put("createdAt", createdAt)
+        .putOpt("kind", kind)
+        .putOpt("firstName", firstName)
+        .putOpt("lastName", lastName)
+        .putOpt("sex", sex)
+        .putOpt("birthDate", birthDate)
+        .putOpt("birthPlace", birthPlace)
+        .putOpt("birthPlaceCode", birthPlaceCode)
+        .putOpt("bloodType", bloodType)
+        .putOpt("allergies", allergies)
+        .putOpt("medications", medications)
+        .putOpt("exemptions", exemptions)
+        .putOpt("doctor", doctor)
+        .putOpt("doctorPhone", doctorPhone)
+        .putOpt("emergencyContact", emergencyContact)
+        .putOpt("emergencyPhone", emergencyPhone)
+        .putOpt("healthNotes", healthNotes)
+        .putOpt("plate", plate)
 
     private fun JSONObject.toPerson() = Person(
         id = getLong("id"),
@@ -135,6 +166,23 @@ class BackupManager(
         fiscalCode = optString("fiscalCode", ""),
         colorIndex = optInt("colorIndex", 0),
         createdAt = optLong("createdAt", System.currentTimeMillis()),
+        kind = optText("kind"),
+        firstName = optText("firstName"),
+        lastName = optText("lastName"),
+        sex = optText("sex"),
+        birthDate = optNullableLong("birthDate"),
+        birthPlace = optText("birthPlace"),
+        birthPlaceCode = optText("birthPlaceCode"),
+        bloodType = optText("bloodType"),
+        allergies = optText("allergies"),
+        medications = optText("medications"),
+        exemptions = optText("exemptions"),
+        doctor = optText("doctor"),
+        doctorPhone = optText("doctorPhone"),
+        emergencyContact = optText("emergencyContact"),
+        emergencyPhone = optText("emergencyPhone"),
+        healthNotes = optText("healthNotes"),
+        plate = optText("plate"),
     )
 
     private fun Document.toJson(): JSONObject {
@@ -148,10 +196,11 @@ class BackupManager(
             .put("reminderDays", reminderDays)
             .put("notes", notes)
             .put("createdAt", createdAt)
-        issueDate?.let { obj.put("issueDate", it) }
-        expiryDate?.let { obj.put("expiryDate", it) }
-        frontPhoto?.let { photos.load(it) }?.let { obj.put("front", Base64.encodeToString(it, Base64.NO_WRAP)) }
-        backPhoto?.let { photos.load(it) }?.let { obj.put("back", Base64.encodeToString(it, Base64.NO_WRAP)) }
+            .putOpt("issueDate", issueDate)
+            .putOpt("expiryDate", expiryDate)
+            .putOpt("archivedAt", archivedAt)
+        frontPhoto?.let { files.load(it) }?.let { obj.put("front", Base64.encodeToString(it, Base64.NO_WRAP)) }
+        backPhoto?.let { files.load(it) }?.let { obj.put("back", Base64.encodeToString(it, Base64.NO_WRAP)) }
         return obj
     }
 
@@ -167,12 +216,36 @@ class BackupManager(
         reminderDays = optInt("reminderDays", 60),
         notes = optString("notes", ""),
         createdAt = optLong("createdAt", System.currentTimeMillis()),
+        archivedAt = optNullableLong("archivedAt"),
     )
+
+    private fun Attachment.toJson(): JSONObject? {
+        val data = files.load(file) ?: return null
+        return JSONObject()
+            .put("documentId", documentId)
+            .put("type", type)
+            .put("label", label)
+            .put("position", position)
+            .put("createdAt", createdAt)
+            .put("data", Base64.encodeToString(data, Base64.NO_WRAP))
+    }
+
+    private fun JSONObject.toAttachment() = Attachment(
+        documentId = getLong("documentId"),
+        type = getString("type"),
+        file = "",
+        label = optString("label", ""),
+        position = optInt("position", 0),
+        createdAt = optLong("createdAt", System.currentTimeMillis()),
+    )
+
+    private fun JSONObject.optText(key: String): String? =
+        if (has(key) && !isNull(key)) getString(key) else null
 
     private fun JSONObject.optNullableLong(key: String): Long? =
         if (has(key) && !isNull(key)) getLong(key) else null
 
-    private fun JSONObject.optPhoto(key: String): ByteArray? =
+    private fun JSONObject.optData(key: String): ByteArray? =
         if (has(key) && !isNull(key)) Base64.decode(getString(key), Base64.NO_WRAP) else null
 
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }

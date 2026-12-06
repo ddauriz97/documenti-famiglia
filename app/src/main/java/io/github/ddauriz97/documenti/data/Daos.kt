@@ -15,6 +15,9 @@ interface PersonDao {
     @Query("SELECT * FROM persone")
     suspend fun getAll(): List<Person>
 
+    @Query("SELECT * FROM persone WHERE id = :id")
+    suspend fun get(id: Long): Person?
+
     @Insert
     suspend fun insert(person: Person): Long
 
@@ -36,6 +39,9 @@ interface DocumentDao {
     @Query("SELECT * FROM documenti")
     suspend fun getAll(): List<Document>
 
+    @Query("SELECT * FROM documenti WHERE id = :id")
+    suspend fun get(id: Long): Document?
+
     @Query("SELECT * FROM documenti WHERE personId = :personId")
     suspend fun forPerson(personId: Long): List<Document>
 
@@ -56,4 +62,31 @@ interface DocumentDao {
 
     @Query("UPDATE documenti SET calendarEvents = :events WHERE id = :id")
     suspend fun setCalendarEvents(id: Long, events: String?)
+
+    @Query("UPDATE documenti SET archivedAt = :time, calendarEvents = NULL WHERE id = :id")
+    suspend fun archive(id: Long, time: Long)
+}
+
+@Dao
+interface AttachmentDao {
+    @Query("SELECT * FROM allegati ORDER BY documentId, position, id")
+    fun observeAll(): Flow<List<Attachment>>
+
+    @Query("SELECT * FROM allegati ORDER BY documentId, position, id")
+    suspend fun getAll(): List<Attachment>
+
+    @Query("SELECT * FROM allegati WHERE documentId = :documentId ORDER BY position, id")
+    suspend fun forDocument(documentId: Long): List<Attachment>
+
+    @Insert
+    suspend fun insert(attachment: Attachment): Long
+
+    @Update
+    suspend fun update(attachment: Attachment)
+
+    @Delete
+    suspend fun delete(attachment: Attachment)
+
+    @Query("DELETE FROM allegati")
+    suspend fun deleteAll()
 }

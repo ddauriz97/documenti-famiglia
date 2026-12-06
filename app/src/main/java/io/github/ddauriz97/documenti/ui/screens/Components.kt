@@ -20,7 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Receipt
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DirectionsCar
@@ -29,6 +34,7 @@ import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.HowToVote
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocalHospital
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -66,6 +72,8 @@ import io.github.ddauriz97.documenti.data.DocType
 import io.github.ddauriz97.documenti.data.Document
 import io.github.ddauriz97.documenti.data.Person
 import io.github.ddauriz97.documenti.data.docType
+import io.github.ddauriz97.documenti.data.isArchived
+import io.github.ddauriz97.documenti.data.isVehicle
 import io.github.ddauriz97.documenti.data.soonDays
 import io.github.ddauriz97.documenti.data.title
 import io.github.ddauriz97.documenti.ui.AppViewModel
@@ -91,6 +99,11 @@ fun docIcon(type: DocType): ImageVector = when (type) {
     DocType.TESSERA_SANITARIA -> Icons.Outlined.LocalHospital
     DocType.PERMESSO_SOGGIORNO -> Icons.Outlined.Public
     DocType.TESSERA_ELETTORALE -> Icons.Outlined.HowToVote
+    DocType.LIBRETTO -> Icons.AutoMirrored.Outlined.MenuBook
+    DocType.ASSICURAZIONE -> Icons.Outlined.Shield
+    DocType.BOLLO -> Icons.Outlined.Receipt
+    DocType.REVISIONE -> Icons.Outlined.TaskAlt
+    DocType.TAGLIANDO -> Icons.Outlined.Build
     DocType.ALTRO -> Icons.Outlined.Description
 }
 
@@ -104,12 +117,16 @@ fun PersonAvatar(person: Person, size: Dp = 44.dp) {
             .background(color),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = person.name.trim().take(1).uppercase(),
-            color = Color.White,
-            style = if (size > 50.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
+        if (person.isVehicle) {
+            Icon(Icons.Outlined.DirectionsCar, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
+        } else {
+            Text(
+                text = person.name.trim().take(1).uppercase(),
+                color = Color.White,
+                style = if (size > 50.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 
@@ -174,7 +191,13 @@ fun DocumentCard(document: Document, onClick: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (document.expiryDate != null) {
+                if (document.isArchived) {
+                    Text(
+                        "Sostituito il ${Dates.format(document.archivedAt?.let { it / 86_400_000L })}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (document.expiryDate != null) {
                     Spacer(Modifier.height(6.dp))
                     ExpiryBadge(document)
                 }
@@ -353,5 +376,39 @@ fun EmptyMessage(icon: ImageVector, title: String, text: String, modifier: Modif
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
+    }
+}
+
+internal fun cameraTempFile(context: android.content.Context): java.io.File =
+    java.io.File(java.io.File(context.cacheDir, "camera").apply { mkdirs() }, "scatto.jpg")
+
+internal fun cameraTempUri(context: android.content.Context): android.net.Uri =
+    androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cameraTempFile(context))
+
+@Composable
+fun PdfTile(
+    label: String,
+    onClick: (() -> Unit)?,
+    overlay: @Composable BoxScope.() -> Unit = {},
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1.586f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable(enabled = onClick != null) { onClick?.invoke() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                Icons.Outlined.PictureAsPdf,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(36.dp),
+            )
+            Text("PDF", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        overlay()
     }
 }

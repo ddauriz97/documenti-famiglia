@@ -20,12 +20,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.FlightTakeoff
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -52,6 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ddauriz97.documenti.data.Document
 import io.github.ddauriz97.documenti.data.Person
 import io.github.ddauriz97.documenti.data.docType
+import io.github.ddauriz97.documenti.data.isArchived
+import io.github.ddauriz97.documenti.data.isVehicle
 import io.github.ddauriz97.documenti.data.soonDays
 import io.github.ddauriz97.documenti.data.title
 import io.github.ddauriz97.documenti.ui.AppViewModel
@@ -64,7 +71,9 @@ import io.github.ddauriz97.documenti.util.expiryInfo
 @Composable
 fun HomeScreen(vm: AppViewModel) {
     val persons by vm.persons.collectAsStateWithLifecycle()
-    val documents by vm.documents.collectAsStateWithLifecycle()
+    val allDocuments by vm.documents.collectAsStateWithLifecycle()
+    val documents = allDocuments?.filter { !it.isArchived }
+    var showAddMenu by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showShare by remember { mutableStateOf(false) }
 
@@ -76,6 +85,11 @@ fun HomeScreen(vm: AppViewModel) {
             LargeTopAppBar(
                 title = { Text("Documenti") },
                 actions = {
+                    if (persons.orEmpty().any { !it.isVehicle }) {
+                        IconButton(onClick = { vm.navigate(Screen.Travel) }) {
+                            Icon(Icons.Outlined.FlightTakeoff, contentDescription = "Controllo viaggio")
+                        }
+                    }
                     if (!documents.isNullOrEmpty()) {
                         IconButton(onClick = { showShare = true }) {
                             Icon(Icons.Outlined.Share, contentDescription = "Condividi documenti")
@@ -89,11 +103,31 @@ fun HomeScreen(vm: AppViewModel) {
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { vm.navigate(Screen.PersonEdit(null)) },
-                icon = { Icon(Icons.Outlined.PersonAdd, contentDescription = null) },
-                text = { Text("Aggiungi persona") },
-            )
+            Box {
+                ExtendedFloatingActionButton(
+                    onClick = { showAddMenu = true },
+                    icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                    text = { Text("Aggiungi") },
+                )
+                DropdownMenu(expanded = showAddMenu, onDismissRequest = { showAddMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Persona") },
+                        leadingIcon = { Icon(Icons.Outlined.PersonAdd, contentDescription = null) },
+                        onClick = {
+                            showAddMenu = false
+                            vm.navigate(Screen.PersonEdit(null))
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Veicolo") },
+                        leadingIcon = { Icon(Icons.Outlined.DirectionsCar, contentDescription = null) },
+                        onClick = {
+                            showAddMenu = false
+                            vm.navigate(Screen.PersonEdit(null, vehicle = true))
+                        },
+                    )
+                }
+            }
         },
     ) { padding ->
         val people = persons
@@ -109,7 +143,7 @@ fun HomeScreen(vm: AppViewModel) {
                 EmptyMessage(
                     icon = Icons.Outlined.Groups,
                     title = "Inizia dalla famiglia",
-                    text = "Aggiungi le persone di casa e poi i loro documenti. " +
+                    text = "Aggiungi le persone di casa (e i veicoli), poi i loro documenti. " +
                         "Tutto resta solo su questo telefono, cifrato.",
                 )
             }
@@ -157,13 +191,27 @@ private fun HomeList(vm: AppViewModel, people: List<Person>, docs: List<Document
                 }
             }
         }
-        item(key = "title-family") { SectionTitle("Famiglia") }
-        items(people, key = { "p" + it.id }) { person ->
-            PersonCard(
-                person = person,
-                documentCount = docs.count { it.personId == person.id },
-                warning = expiring.any { it.first.personId == person.id },
-            ) { vm.navigate(Screen.PersonDetail(person.id)) }
+        val family = people.filter { !it.isVehicle }
+        val vehicles = people.filter { it.isVehicle }
+        if (family.isNotEmpty()) {
+            item(key = "title-family") { SectionTitle("Famiglia") }
+            items(family, key = { "p" + it.id }) { person ->
+                PersonCard(
+                    person = person,
+                    documentCount = docs.count { it.personId == person.id },
+                    warning = expiring.any { it.first.personId == person.id },
+                ) { vm.navigate(Screen.PersonDetail(person.id)) }
+            }
+        }
+        if (vehicles.isNotEmpty()) {
+            item(key = "title-vehicles") { SectionTitle("Veicoli") }
+            items(vehicles, key = { "v" + it.id }) { vehicle ->
+                PersonCard(
+                    person = vehicle,
+                    documentCount = docs.count { it.personId == vehicle.id },
+                    warning = expiring.any { it.first.personId == vehicle.id },
+                ) { vm.navigate(Screen.PersonDetail(vehicle.id)) }
+            }
         }
     }
 }
@@ -203,7 +251,8 @@ private fun PersonCard(person: Person, documentCount: Int, warning: Boolean, onC
             Column(Modifier.weight(1f)) {
                 Text(person.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    when (documentCount) {
+                    (if (person.isVehicle && !person.plate.isNullOrBlank()) "${person.plate} · " else "") +
+                        when (documentCount) {
                         0 -> "Nessun documento"
                         1 -> "1 documento"
                         else -> "$documentCount documenti"

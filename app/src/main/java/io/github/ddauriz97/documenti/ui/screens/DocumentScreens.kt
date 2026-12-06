@@ -1,9 +1,8 @@
 package io.github.ddauriz97.documenti.ui.screens
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.widget.Toast
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -17,21 +16,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.Crop
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -63,19 +69,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ddauriz97.documenti.data.ATTACHMENT_PDF
+import io.github.ddauriz97.documenti.data.ATTACHMENT_PHOTO
+import io.github.ddauriz97.documenti.data.Attachment
 import io.github.ddauriz97.documenti.data.DocType
 import io.github.ddauriz97.documenti.data.Document
 import io.github.ddauriz97.documenti.data.docType
+import io.github.ddauriz97.documenti.data.isArchived
+import io.github.ddauriz97.documenti.data.isVehicle
 import io.github.ddauriz97.documenti.data.title
 import io.github.ddauriz97.documenti.security.AppLock
 import io.github.ddauriz97.documenti.ui.AppViewModel
+import io.github.ddauriz97.documenti.ui.AttachmentDraft
 import io.github.ddauriz97.documenti.ui.Screen
 import io.github.ddauriz97.documenti.util.Dates
 import kotlinx.coroutines.launch
-import java.io.File
 
 // ---------- Dettaglio ----------
 
@@ -84,8 +95,11 @@ import java.io.File
 fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
     val documents by vm.documents.collectAsStateWithLifecycle()
     val persons by vm.persons.collectAsStateWithLifecycle()
+    val attachments by vm.attachments.collectAsStateWithLifecycle()
     val doc = documents?.firstOrNull { it.id == documentId } ?: return
     val person = persons?.firstOrNull { it.id == doc.personId }
+    val attached = attachments.orEmpty().filter { it.documentId == doc.id }
+    val type = doc.docType
     var confirmDelete by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -104,7 +118,7 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
             TopAppBar(
                 title = {
                     Column {
-                        Text(doc.title())
+                        Text(doc.title(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (person != null) {
                             Text(person.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -137,6 +151,20 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (doc.isArchived) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Inventory2, contentDescription = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            "Documento in archivio: è stato sostituito da quello rinnovato il " +
+                                "${Dates.format(doc.archivedAt?.let { it / 86_400_000L })}. Non riceve più promemoria.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+
             if (doc.frontPhoto != null || doc.backPhoto != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf(doc.frontPhoto to "Fronte", doc.backPhoto to "Retro").forEach { (photo, label) ->
@@ -153,17 +181,17 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                 }
             }
 
-            if (doc.expiryDate != null) ExpiryBadge(doc)
+            if (doc.expiryDate != null && !doc.isArchived) ExpiryBadge(doc)
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(vertical = 4.dp)) {
-                    InfoRow("Numero", doc.number, monospace = true)
-                    if (doc.docType == DocType.TESSERA_SANITARIA && person != null) {
+                    InfoRow(type.numberLabel, doc.number, monospace = true)
+                    if (type == DocType.TESSERA_SANITARIA && person != null) {
                         InfoRow("Codice fiscale", person.fiscalCode, monospace = true)
                     }
-                    InfoRow("Rilasciato da", doc.issuedBy)
-                    InfoRow("Data di rilascio", Dates.format(doc.issueDate), copyValue = Dates.formatNumeric(doc.issueDate))
-                    InfoRow("Scadenza", Dates.format(doc.expiryDate), copyValue = Dates.formatNumeric(doc.expiryDate))
+                    InfoRow(type.issuerLabel, doc.issuedBy)
+                    InfoRow(type.issueLabel, Dates.format(doc.issueDate), copyValue = Dates.formatNumeric(doc.issueDate))
+                    InfoRow(type.expiryLabel, Dates.format(doc.expiryDate), copyValue = Dates.formatNumeric(doc.expiryDate))
                     if (doc.number.isBlank() && doc.issuedBy.isBlank() && doc.issueDate == null && doc.expiryDate == null) {
                         Text(
                             "Nessun dato inserito. Tocca la matita per completarlo.",
@@ -175,13 +203,24 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                 }
             }
 
+            if (attached.isNotEmpty()) {
+                SectionTitle("Altre pagine e allegati")
+                AttachmentGrid(vm, attached.map { AttachmentDraft(it.id, it.type, it.file, it.label) }, onOpen = { a ->
+                    if (a.type == ATTACHMENT_PDF) {
+                        vm.navigate(Screen.PdfViewer(a.file, a.label.ifBlank { doc.title() }))
+                    } else {
+                        vm.navigate(Screen.PhotoViewer(a.file))
+                    }
+                })
+            }
+
             if (doc.notes.isNotBlank()) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     InfoRow("Note", doc.notes, copyValue = null)
                 }
             }
 
-            if (doc.expiryDate != null) {
+            if (doc.expiryDate != null && !doc.isArchived) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Outlined.NotificationsActive,
@@ -220,6 +259,21 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                     }
                 }
             }
+
+            if (!doc.isArchived) {
+                OutlinedButton(
+                    onClick = { vm.navigate(Screen.DocumentEdit(null, doc.personId, renewOf = doc.id)) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Outlined.Autorenew, contentDescription = null)
+                    Text("Ho rinnovato questo documento", modifier = Modifier.padding(start = 8.dp))
+                }
+                Text(
+                    "Inserisci il nuovo documento: questo andrà in archivio, così non perdi i dati precedenti.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -237,7 +291,7 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
     if (confirmDelete) {
         ConfirmDialog(
             title = "Eliminare il documento?",
-            text = "Verranno eliminati i dati e le foto di \"${doc.title()}\".",
+            text = "Verranno eliminati i dati, le foto e gli allegati di \"${doc.title()}\".",
             confirmLabel = "Elimina",
             onConfirm = {
                 vm.back()
@@ -248,10 +302,59 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
     }
 }
 
-private val ReminderOptions = listOf(0, 30, 60, 90, 180)
+/** Griglia di allegati: foto come miniature, PDF come riquadri con il nome. */
+@Composable
+private fun AttachmentGrid(
+    vm: AppViewModel,
+    items: List<AttachmentDraft>,
+    onOpen: ((AttachmentDraft) -> Unit)? = null,
+    onRemove: ((AttachmentDraft) -> Unit)? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { a ->
+                    Column(Modifier.weight(1f)) {
+                        val overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
+                            if (onRemove != null) {
+                                FilledTonalIconButton(
+                                    onClick = { onRemove(a) },
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .size(32.dp)
+                                        .align(Alignment.TopEnd),
+                                ) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Rimuovi", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        if (a.type == ATTACHMENT_PDF) {
+                            PdfTile(a.label, onClick = onOpen?.let { { it(a) } }, overlay = overlay)
+                        } else {
+                            PhotoBox(vm, a.file, a.label, onClick = onOpen?.let { { it(a) } }, overlay = overlay)
+                        }
+                        Text(
+                            a.label.ifBlank { if (a.type == ATTACHMENT_PDF) "PDF" else "Pagina" },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp, start = 2.dp),
+                        )
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+private val ReminderOptions = listOf(0, 7, 15, 30, 60, 90, 180)
 
 private fun reminderLabel(days: Int): String = when (days) {
     0 -> "Nessun promemoria"
+    7 -> "Promemoria 1 settimana prima"
+    15 -> "Promemoria 15 giorni prima"
     30 -> "Promemoria 1 mese prima"
     60 -> "Promemoria 2 mesi prima"
     90 -> "Promemoria 3 mesi prima"
@@ -261,37 +364,70 @@ private fun reminderLabel(days: Int): String = when (days) {
 
 // ---------- Modifica ----------
 
+private const val SLOT_FRONT = 0
+private const val SLOT_BACK = 1
+private const val SLOT_EXTRA = 2
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
+fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, renewOf: Long?) {
     val documents by vm.documents.collectAsStateWithLifecycle()
+    val persons by vm.persons.collectAsStateWithLifecycle()
+    val allAttachments by vm.attachments.collectAsStateWithLifecycle()
     val all = documents ?: return
+    val attachmentList = allAttachments ?: return
     val existing: Document? = documentId?.let { id -> all.firstOrNull { it.id == id } ?: return }
+    val renewSource: Document? = renewOf?.let { id -> all.firstOrNull { it.id == id } }
+    val person = persons?.firstOrNull { it.id == personId }
+    val vehicle = person?.isVehicle == true
+    val template = existing ?: renewSource
+    val originalAttachments: List<Attachment> = remember(existing?.id) {
+        existing?.let { e -> attachmentList.filter { it.documentId == e.id } }.orEmpty()
+    }
 
-    var type by rememberSaveable { mutableStateOf(existing?.docType ?: DocType.CARTA_IDENTITA) }
-    var customTitle by rememberSaveable { mutableStateOf(existing?.customTitle ?: "") }
-    var number by rememberSaveable { mutableStateOf(existing?.number ?: "") }
-    var issuedBy by rememberSaveable { mutableStateOf(existing?.issuedBy ?: "") }
+    var type by rememberSaveable { mutableStateOf(template?.docType ?: DocType.default(vehicle)) }
+    var customTitle by rememberSaveable { mutableStateOf(template?.customTitle.orEmpty()) }
+    var number by rememberSaveable { mutableStateOf(existing?.number.orEmpty()) }
+    var issuedBy by rememberSaveable { mutableStateOf(template?.issuedBy.orEmpty()) }
     var issueDate by rememberSaveable { mutableStateOf(existing?.issueDate) }
     var expiryDate by rememberSaveable { mutableStateOf(existing?.expiryDate) }
-    var reminderDays by rememberSaveable { mutableIntStateOf(existing?.reminderDays ?: type.defaultReminder) }
-    var reminderTouched by rememberSaveable { mutableStateOf(existing != null) }
-    var notes by rememberSaveable { mutableStateOf(existing?.notes ?: "") }
+    var reminderDays by rememberSaveable { mutableIntStateOf(template?.reminderDays ?: type.defaultReminder) }
+    var reminderTouched by rememberSaveable { mutableStateOf(template != null) }
+    var notes by rememberSaveable { mutableStateOf(existing?.notes.orEmpty()) }
     var front by rememberSaveable { mutableStateOf(existing?.frontPhoto) }
     var back by rememberSaveable { mutableStateOf(existing?.backPhoto) }
-    var target by rememberSaveable { mutableIntStateOf(0) }
-    val addedPhotos = remember { mutableStateListOf<String>() }
+    var target by rememberSaveable { mutableIntStateOf(SLOT_FRONT) }
+    val drafts = remember {
+        mutableStateListOf<AttachmentDraft>().apply {
+            addAll(originalAttachments.map { AttachmentDraft(it.id, it.type, it.file, it.label) })
+        }
+    }
+    val addedFiles = remember { mutableStateListOf<String>() }
     var cropSource by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var foundFiscalCode by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val cameraUri = remember { cameraTempUri(context) }
 
+    fun checkBarcode(photo: String) {
+        if (type != DocType.TESSERA_SANITARIA || person == null || person.isVehicle) return
+        scope.launch {
+            val code = vm.readFiscalCodeFromPhoto(photo)
+            if (code != null && code != person.fiscalCode) foundFiscalCode = code
+        }
+    }
+
     fun setPhoto(name: String) {
-        addedPhotos += name
-        if (target == 0) front = name else back = name
+        addedFiles += name
+        when (target) {
+            SLOT_FRONT -> front = name
+            SLOT_BACK -> back = name
+            else -> drafts += AttachmentDraft(0, ATTACHMENT_PHOTO, name, "Pagina ${drafts.count { it.type == ATTACHMENT_PHOTO } + 1}")
+        }
+        if (target != SLOT_EXTRA) checkBarcode(name)
     }
 
     fun importFrom(uri: Uri, isCamera: Boolean) {
@@ -309,7 +445,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
     }
 
     fun recrop(slot: Int) {
-        val name = (if (slot == 0) front else back) ?: return
+        val name = (if (slot == SLOT_FRONT) front else back) ?: return
         target = slot
         busy = true
         scope.launch {
@@ -323,6 +459,20 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
     }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) importFrom(uri, isCamera = false)
+    }
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val result = vm.importPdf(uri)
+            busy = false
+            result.onSuccess { (file, label) ->
+                addedFiles += file
+                drafts += AttachmentDraft(0, ATTACHMENT_PDF, file, label)
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "PDF non valido", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     fun openCamera(slot: Int) {
@@ -338,15 +488,17 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
     }
 
     fun cancel() {
-        vm.discardPhotos(addedPhotos.toList())
+        vm.discardFiles(addedFiles.toList())
         vm.back()
     }
 
     fun save() {
         if (saving) return
         saving = true
-        val keep = setOfNotNull(front, back)
-        val removed = (listOfNotNull(existing?.frontPhoto, existing?.backPhoto) + addedPhotos).filter { it !in keep }
+        val keep = setOfNotNull(front, back) + drafts.map { it.file }
+        val candidates = listOfNotNull(existing?.frontPhoto, existing?.backPhoto) +
+            originalAttachments.map { it.file } + addedFiles
+        val removed = candidates.filter { it !in keep }.distinct()
         val dateChanged = existing?.expiryDate != expiryDate || existing?.reminderDays != reminderDays
         val base = existing ?: Document(personId = personId, type = type.name)
         val doc = base.copy(
@@ -362,7 +514,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
             backPhoto = back,
             lastNotifiedDay = if (dateChanged) null else existing?.lastNotifiedDay,
         )
-        vm.saveDocument(doc, removed) { id ->
+        vm.saveDocument(doc, removed, drafts.toList(), renewOf) { id ->
             if (existing == null) vm.replaceTop(Screen.DocumentDetail(id)) else vm.back()
         }
     }
@@ -389,7 +541,15 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text(if (existing == null) "Nuovo documento" else "Modifica documento") },
+                    title = {
+                        Text(
+                            when {
+                                renewSource != null -> "Documento rinnovato"
+                                existing == null -> "Nuovo documento"
+                                else -> "Modifica documento"
+                            },
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = ::cancel) { Icon(Icons.Outlined.Close, contentDescription = "Annulla") }
                     },
@@ -412,7 +572,14 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TypeDropdown(type) { newType ->
+            if (renewSource != null) {
+                Text(
+                    "Inserisci i dati del nuovo documento. Quando salvi, quello vecchio va in archivio.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TypeDropdown(type, vehicle) { newType ->
                 type = newType
                 if (!reminderTouched) reminderDays = newType.defaultReminder
             }
@@ -421,7 +588,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
                     value = customTitle,
                     onValueChange = { customTitle = it },
                     label = { Text("Nome del documento") },
-                    placeholder = { Text("Es. tessera del club, libretto vaccinale") },
+                    placeholder = { Text(if (vehicle) "Es. ZTL, Telepass" else "Es. libretto vaccinale, tessera del club") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
@@ -430,7 +597,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
             OutlinedTextField(
                 value = number,
                 onValueChange = { number = it },
-                label = { Text("Numero del documento") },
+                label = { Text(type.numberLabel) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 modifier = Modifier.fillMaxWidth(),
@@ -438,15 +605,14 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
             OutlinedTextField(
                 value = issuedBy,
                 onValueChange = { issuedBy = it },
-                label = { Text("Rilasciato da") },
-                placeholder = { Text("Es. Comune di Roma, Questura, MIT") },
+                label = { Text(type.issuerLabel) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DateField("Rilascio", issueDate, { issueDate = it }, Modifier.weight(1f))
-                DateField("Scadenza", expiryDate, { expiryDate = it }, Modifier.weight(1f))
+                DateField(type.issueLabel, issueDate, { issueDate = it }, Modifier.weight(1f))
+                DateField(type.expiryLabel, expiryDate, { expiryDate = it }, Modifier.weight(1f))
             }
             if (expiryDate != null) {
                 ReminderDropdown(reminderDays) {
@@ -461,9 +627,9 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
                     vm = vm,
                     label = "Fronte",
                     name = front,
-                    onCamera = { openCamera(0) },
-                    onGallery = { openGallery(0) },
-                    onCrop = { recrop(0) },
+                    onCamera = { openCamera(SLOT_FRONT) },
+                    onGallery = { openGallery(SLOT_FRONT) },
+                    onCrop = { recrop(SLOT_FRONT) },
                     onRemove = { front = null },
                     modifier = Modifier.weight(1f),
                 )
@@ -471,12 +637,62 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
                     vm = vm,
                     label = "Retro",
                     name = back,
-                    onCamera = { openCamera(1) },
-                    onGallery = { openGallery(1) },
-                    onCrop = { recrop(1) },
+                    onCamera = { openCamera(SLOT_BACK) },
+                    onGallery = { openGallery(SLOT_BACK) },
+                    onCrop = { recrop(SLOT_BACK) },
                     onRemove = { back = null },
                     modifier = Modifier.weight(1f),
                 )
+            }
+            if (type == DocType.TESSERA_SANITARIA && person != null && (front != null || back != null)) {
+                TextButton(onClick = {
+                    busy = true
+                    scope.launch {
+                        val code = listOfNotNull(back, front).firstNotNullOfOrNull { vm.readFiscalCodeFromPhoto(it) }
+                        busy = false
+                        when {
+                            code == null -> Toast.makeText(
+                                context,
+                                "Codice a barre non trovato. Rifai la foto del retro più da vicino, con buona luce.",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            code == person.fiscalCode -> Toast.makeText(
+                                context,
+                                "Il codice fiscale nella scheda è già corretto",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            else -> foundFiscalCode = code
+                        }
+                    }
+                }) {
+                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
+                    Text("Leggi il codice fiscale dal codice a barre", modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+
+            SectionTitle("Altre pagine e allegati")
+            if (drafts.isNotEmpty()) {
+                AttachmentGrid(vm, drafts.toList(), onRemove = { drafts.remove(it) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { openCamera(SLOT_EXTRA) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Pagina", modifier = Modifier.padding(start = 6.dp))
+                }
+                OutlinedButton(onClick = { openGallery(SLOT_EXTRA) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Galleria", modifier = Modifier.padding(start = 6.dp))
+                }
+                OutlinedButton(
+                    onClick = {
+                        AppLock.externalActivity = true
+                        pickPdf.launch(arrayOf("application/pdf"))
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("PDF", modifier = Modifier.padding(start = 6.dp))
+                }
             }
 
             OutlinedTextField(
@@ -490,11 +706,31 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
             Spacer(Modifier.height(24.dp))
         }
     }
+
+    foundFiscalCode?.let { code ->
+        AlertDialog(
+            onDismissRequest = { foundFiscalCode = null },
+            title = { Text("Codice fiscale trovato") },
+            text = {
+                Text(
+                    "Dal codice a barre ho letto $code. Vuoi salvarlo nella scheda di ${person?.name}?" +
+                        if (!person?.fiscalCode.isNullOrBlank()) "\nOra c'è ${person?.fiscalCode}." else "",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    person?.let { vm.setFiscalCode(it.id, code) }
+                    foundFiscalCode = null
+                }) { Text("Salva") }
+            },
+            dismissButton = { TextButton(onClick = { foundFiscalCode = null }) { Text("No") } },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TypeDropdown(selected: DocType, onSelect: (DocType) -> Unit) {
+private fun TypeDropdown(selected: DocType, vehicle: Boolean, onSelect: (DocType) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
@@ -509,7 +745,7 @@ private fun TypeDropdown(selected: DocType, onSelect: (DocType) -> Unit) {
                 .fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DocType.entries.forEach { type ->
+            DocType.entries.filter { it.availableFor(vehicle) || it == selected }.forEach { type ->
                 DropdownMenuItem(
                     text = { Text(type.label) },
                     leadingIcon = { Icon(docIcon(type), contentDescription = null) },
@@ -587,9 +823,3 @@ private fun PhotoSlot(
         }
     }
 }
-
-private fun cameraTempFile(context: Context): File =
-    File(File(context.cacheDir, "camera").apply { mkdirs() }, "scatto.jpg")
-
-private fun cameraTempUri(context: Context): Uri =
-    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cameraTempFile(context))
