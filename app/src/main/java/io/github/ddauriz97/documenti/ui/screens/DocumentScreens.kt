@@ -128,7 +128,6 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
     val nationalName = NationalNames.get(type, country)
     val photoList = listOfNotNull(doc.frontPhoto, doc.backPhoto) + attached.filter { it.type == ATTACHMENT_PHOTO }.map { it.file }
     var confirmDelete by remember { mutableStateOf(false) }
-    var showShare by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val addedMessage = stringResource(R.string.calendar_added)
     val nothingMessage = stringResource(R.string.calendar_nothing)
@@ -155,7 +154,7 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showShare = true }) {
+                    IconButton(onClick = { vm.navigate(Screen.Share(setOf(doc.id))) }) {
                         Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share))
                     }
                     IconButton(onClick = { vm.navigate(Screen.DocumentEdit(doc.id, doc.personId)) }) {
@@ -322,13 +321,6 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
         }
     }
 
-    if (showShare) {
-        ShareDialog(
-            vm = vm,
-            preselected = setOf(doc.id),
-            onDismiss = { showShare = false },
-        )
-    }
 
     if (confirmDelete) {
         ConfirmDialog(

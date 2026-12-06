@@ -62,6 +62,7 @@ fun AppRoot(
                         is Screen.PhotoViewer -> PhotoViewerScreen(vm, screen.photos, screen.start)
                         Screen.Travel -> TravelScreen(vm)
                         is Screen.PdfViewer -> PdfViewerScreen(vm, screen.file, screen.title)
+                        is Screen.Share -> io.github.ddauriz97.documenti.ui.screens.ShareScreen(vm, screen.preselected, screen.focusPerson)
                     }
                 }
             }

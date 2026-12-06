@@ -85,7 +85,6 @@ fun HomeScreen(vm: AppViewModel) {
     val allDocuments by vm.documents.collectAsStateWithLifecycle()
     val documents = allDocuments?.filter { !it.isArchived }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var showShare by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
 
     if (!documents.isNullOrEmpty()) NotificationPermissionRequest()
@@ -102,7 +101,7 @@ fun HomeScreen(vm: AppViewModel) {
                         }
                     }
                     if (!documents.isNullOrEmpty()) {
-                        IconButton(onClick = { showShare = true }) {
+                        IconButton(onClick = { vm.navigate(Screen.Share(emptySet())) }) {
                             Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share_documents))
                         }
                     }
@@ -160,9 +159,6 @@ fun HomeScreen(vm: AppViewModel) {
         }
     }
 
-    if (showShare) {
-        ShareDialog(vm = vm, preselected = emptySet(), onDismiss = { showShare = false })
-    }
 }
 
 @Composable

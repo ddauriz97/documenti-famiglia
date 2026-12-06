@@ -6,11 +6,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,8 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ddauriz97.documenti.data.DocType
 import io.github.ddauriz97.documenti.data.Person
@@ -130,12 +124,12 @@ fun DocType.category(): DocCategory = when (this) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShareDialog(
+fun ShareScreen(
     vm: AppViewModel,
     preselected: Set<Long>,
-    onDismiss: () -> Unit,
     focusPerson: Long? = null,
 ) {
+    val onDismiss: () -> Unit = { vm.back() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val persons by vm.persons.collectAsStateWithLifecycle()
@@ -225,22 +219,10 @@ fun ShareDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = ::goBack,
-        // A tutto schermo con i margini di sistema gestiti qui: così la barra in basso
-        // resta sopra la barra di navigazione (e sopra la tastiera).
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        val dialogView = LocalView.current
-        val lightBars = MaterialTheme.colorScheme.background.luminance() > 0.5f
-        SideEffect {
-            (dialogView.parent as? DialogWindowProvider)?.window?.let { window ->
-                WindowCompat.getInsetsController(window, dialogView).apply {
-                    isAppearanceLightStatusBars = lightBars
-                    isAppearanceLightNavigationBars = lightBars
-                }
-            }
-        }
+    // Schermata normale (non una finestra sopra l'app): così i margini di sistema
+    // funzionano come nelle altre schermate e i pulsanti in basso restano visibili.
+    BackHandler { goBack() }
+    run {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {

@@ -118,7 +118,6 @@ fun PersonDetailScreen(vm: AppViewModel, personId: Long) {
     val docs = all.filter { !it.isArchived }
     val archived = all.filter { it.isArchived }.sortedByDescending { it.archivedAt }
     var confirmDelete by remember { mutableStateOf(false) }
-    var showShare by remember { mutableStateOf(false) }
     var showArchive by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -132,7 +131,9 @@ fun PersonDetailScreen(vm: AppViewModel, personId: Long) {
                 },
                 actions = {
                     if (docs.isNotEmpty()) {
-                        IconButton(onClick = { showShare = true }) {
+                        IconButton(onClick = {
+                            vm.navigate(Screen.Share(docs.filter { !it.isArchived }.map { it.id }.toSet(), person.id))
+                        }) {
                             Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share_documents))
                         }
                     }
@@ -214,14 +215,6 @@ fun PersonDetailScreen(vm: AppViewModel, personId: Long) {
         }
     }
 
-    if (showShare) {
-        ShareDialog(
-            vm = vm,
-            preselected = docs.filter { !it.isArchived }.map { it.id }.toSet(),
-            onDismiss = { showShare = false },
-            focusPerson = person.id,
-        )
-    }
 
     if (confirmDelete) {
         ConfirmDialog(

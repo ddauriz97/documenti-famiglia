@@ -48,6 +48,7 @@ sealed interface Screen {
     data object Travel : Screen
     data class PhotoViewer(val photos: List<String>, val start: Int = 0) : Screen
     data class PdfViewer(val file: String, val title: String) : Screen
+    data class Share(val preselected: Set<Long>, val focusPerson: Long? = null) : Screen
 }
 
 class InvalidPdfException : Exception()
