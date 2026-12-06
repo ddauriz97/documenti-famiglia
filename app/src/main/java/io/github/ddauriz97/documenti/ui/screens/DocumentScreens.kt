@@ -325,8 +325,6 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
     if (showShare) {
         ShareDialog(
             vm = vm,
-            documents = listOf(doc),
-            names = mapOf(doc.personId to person?.name.orEmpty()),
             preselected = setOf(doc.id),
             onDismiss = { showShare = false },
         )

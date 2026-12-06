@@ -367,6 +367,17 @@
     <string name="calendar_move">Sposta</string>
     <string name="calendar_move_no">Lasciale dove sono</string>
     <string name="calendar_nothing_to_move">Non c\'erano scadenze da spostare</string>
+    <string name="share_choose_title">Scegli i documenti</string>
+    <string name="share_person_selected">%1$d di %2$d scelti</string>
+    <string name="share_select_all_of">Scegli tutti i documenti di %1$s</string>
+    <string name="share_cat_all">Tutti</string>
+    <string name="share_cat_identity">Identità</string>
+    <string name="share_cat_health">Salute</string>
+    <string name="share_cat_vehicle">Veicoli</string>
+    <string name="share_cat_other">Altro</string>
+    <string name="share_add_more">Aggiungi o cambia documenti</string>
+    <string name="share_and_more">+ altri %1$d</string>
+    <string name="share_nothing">Nessun documento di questo tipo</string>
     <plurals name="documents_count">
         <item quantity="one">%d documento</item>
         <item quantity="other">%d documenti</item>
@@ -414,5 +425,13 @@
     <plurals name="calendar_moved_count">
         <item quantity="one">%d documento spostato nel nuovo calendario</item>
         <item quantity="other">%d documenti spostati nel nuovo calendario</item>
+    </plurals>
+    <plurals name="share_selected_count">
+        <item quantity="one">%d documento scelto</item>
+        <item quantity="other">%d documenti scelti</item>
+    </plurals>
+    <plurals name="share_person_docs">
+        <item quantity="one">%d documento</item>
+        <item quantity="other">%d documenti</item>
     </plurals>
 </resources>

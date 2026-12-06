@@ -217,10 +217,9 @@ fun PersonDetailScreen(vm: AppViewModel, personId: Long) {
     if (showShare) {
         ShareDialog(
             vm = vm,
-            documents = docs,
-            names = mapOf(person.id to person.name),
-            preselected = docs.map { it.id }.toSet(),
+            preselected = docs.filter { !it.isArchived }.map { it.id }.toSet(),
             onDismiss = { showShare = false },
+            focusPerson = person.id,
         )
     }
 

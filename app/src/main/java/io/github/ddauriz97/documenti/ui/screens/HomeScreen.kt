@@ -160,17 +160,8 @@ fun HomeScreen(vm: AppViewModel) {
         }
     }
 
-    val people = persons
-    val docs = documents
-    if (showShare && people != null && docs != null) {
-        val order = people.withIndex().associate { it.value.id to it.index }
-        ShareDialog(
-            vm = vm,
-            documents = docs.sortedWith(compareBy({ order[it.personId] ?: Int.MAX_VALUE }, { it.docType.ordinal })),
-            names = people.associate { it.id to it.name },
-            preselected = emptySet(),
-            onDismiss = { showShare = false },
-        )
+    if (showShare) {
+        ShareDialog(vm = vm, preselected = emptySet(), onDismiss = { showShare = false })
     }
 }
 

@@ -367,6 +367,17 @@
     <string name="calendar_move">Move</string>
     <string name="calendar_move_no">Leave them</string>
     <string name="calendar_nothing_to_move">There were no expiry dates to move</string>
+    <string name="share_choose_title">Choose documents</string>
+    <string name="share_person_selected">%1$d of %2$d selected</string>
+    <string name="share_select_all_of">Select all documents of %1$s</string>
+    <string name="share_cat_all">All</string>
+    <string name="share_cat_identity">Identity</string>
+    <string name="share_cat_health">Health</string>
+    <string name="share_cat_vehicle">Vehicles</string>
+    <string name="share_cat_other">Other</string>
+    <string name="share_add_more">Add or change documents</string>
+    <string name="share_and_more">+ %1$d more</string>
+    <string name="share_nothing">No documents of this kind</string>
     <plurals name="documents_count">
         <item quantity="one">%d document</item>
         <item quantity="other">%d documents</item>
@@ -414,5 +425,13 @@
     <plurals name="calendar_moved_count">
         <item quantity="one">%d document moved to the new calendar</item>
         <item quantity="other">%d documents moved to the new calendar</item>
+    </plurals>
+    <plurals name="share_selected_count">
+        <item quantity="one">%d document selected</item>
+        <item quantity="other">%d documents selected</item>
+    </plurals>
+    <plurals name="share_person_docs">
+        <item quantity="one">%d document</item>
+        <item quantity="other">%d documents</item>
     </plurals>
 </resources>
