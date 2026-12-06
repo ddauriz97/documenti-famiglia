@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -81,6 +82,9 @@ import io.github.ddauriz97.documenti.settings.ThemeMode
 import io.github.ddauriz97.documenti.ui.AppViewModel
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+
+/** Pagina delle versioni: la apre il browser, l'app non usa internet. */
+private const val RELEASES_URL = "https://github.com/ddauriz97/documenti-famiglia/releases/latest"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -314,6 +318,33 @@ fun SettingsScreen(vm: AppViewModel) {
                             Text(stringResource(R.string.calendar_change))
                         }
                     }
+                }
+            }
+
+            SectionTitle(stringResource(R.string.settings_updates))
+            Card(shape = cardShape, colors = cardColors) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.updates_text, version), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = {
+                            AppLock.externalActivity = true
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)))
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.SystemUpdate, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.updates_button))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.updates_tip),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 

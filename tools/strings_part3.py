@@ -95,3 +95,9 @@ s('notif_text_expired', '%1$s has expired', '%1$s è scaduto')
 s('notif_text_today', '%1$s expires today', '%1$s scade oggi')
 s('notif_text_tomorrow', '%1$s expires tomorrow', '%1$s scade domani')
 p('notif_text_days', ('%1$s expires in %2$d day', '%1$s scade tra %2$d giorno'), ('%1$s expires in %2$d days', '%1$s scade tra %2$d giorni'))
+
+# Aggiornamenti
+s('settings_updates', 'Updates', 'Aggiornamenti')
+s('updates_text', "Installed version: %1$s. The app never connects to the internet: to look for a new version it opens the releases page in your browser. If you installed it from Google Play or F-Droid, updates arrive automatically.", "Versione installata: %1$s. L'app non si collega mai a internet: per cercare una nuova versione apre la pagina delle versioni nel browser. Se l'hai installata da Google Play o F-Droid, gli aggiornamenti arrivano da soli.")
+s('updates_button', 'Check for updates', 'Cerca aggiornamenti')
+s('updates_tip', 'Tip: the free open-source app Obtainium can notify you automatically when a new version is published.', "Consiglio: l'app gratuita e open source Obtainium può avvisarti da sola quando esce una nuova versione.")

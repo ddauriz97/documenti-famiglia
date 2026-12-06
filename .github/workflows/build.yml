@@ -1,4 +1,4 @@
-name: Compila APK
+name: Compila l'app
 
 on:
   push:
@@ -15,6 +15,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VERSION: 1.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,24 +29,58 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Compila
-        run: gradle assembleDebug -PbuildNumber=${{ github.run_number }} --stacktrace --no-daemon
+      - name: Prepara la chiave di firma
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "file=$RUNNER_TEMP/release.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Chiave di release assente nei Secrets: compilo la versione di prova."
+          fi
 
-      - name: Prepara l'APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "Documenti-0.1.${{ github.run_number }}.apk"
+      # Versione definitiva: firmata con la chiave privata, ottimizzata, con APK e AAB (per il Play Store).
+      - name: Compila la versione definitiva
+        if: steps.key.outputs.file != ''
+        env:
+          RELEASE_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          gradle assembleRelease bundleRelease -PbuildNumber=${{ github.run_number }} --stacktrace --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "Documenti-$VERSION.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "Documenti-$VERSION.aab"
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Compila la versione di prova
+        if: steps.key.outputs.file == ''
+        run: |
+          # Compila anche la release (non firmata, non pubblicata) per verificare l'ottimizzazione R8.
+          gradle assembleDebug assembleRelease -PbuildNumber=${{ github.run_number }} --stacktrace --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "Documenti-$VERSION-prova.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Documenti-0.1.${{ github.run_number }}
-          path: Documenti-*.apk
+          name: Documenti-${{ env.VERSION }}
+          path: |
+            Documenti-*.apk
+            Documenti-*.aab
 
       - name: Pubblica nelle Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.${{ github.run_number }}
-          name: Versione 0.1.${{ github.run_number }}
-          prerelease: true
-          files: Documenti-*.apk
+          tag_name: v${{ env.VERSION }}
+          name: Documenti ${{ env.VERSION }}
+          prerelease: ${{ steps.key.outputs.file == '' }}
+          make_latest: ${{ steps.key.outputs.file != '' }}
+          files: |
+            Documenti-*.apk
+            Documenti-*.aab
           body: |
-            Versione di prova. Per installarla sul telefono: scarica il file .apk qui sotto e aprilo.
-            La prima volta Android chiede di consentire l'installazione da questa fonte.
+            **Italiano** — Scarica il file `.apk` qui sotto dal telefono e aprilo. La prima volta Android chiede
+            di consentire l'installazione da questa fonte. Il file `.aab` serve solo per il Play Store.
+
+            **English** — Download the `.apk` file below on your phone and open it. The first time, Android asks
+            you to allow installs from this source. The `.aab` file is only for the Play Store.

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FlightTakeoff
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -257,56 +258,60 @@ private fun HomeHero(
             .clip(RoundedCornerShape(28.dp))
             .background(Brush.linearGradient(listOf(start, end))),
     ) {
-        Row(Modifier.padding(start = 20.dp, top = 20.dp, bottom = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = onHero.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
+        Column(Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Lock, contentDescription = null, tint = onHero.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            stringResource(R.string.hero_private),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = onHero.copy(alpha = 0.8f),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        stringResource(R.string.hero_private),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = onHero.copy(alpha = 0.8f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        if (toRenew == 0) stringResource(R.string.hero_all_good) else pluralStringResource(R.plurals.hero_to_renew, toRenew, toRenew),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = onHero,
                     )
+                    Spacer(Modifier.height(4.dp))
+                    Text(counts, style = MaterialTheme.typography.bodyMedium, color = onHero.copy(alpha = 0.9f))
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.width(8.dp))
+                CardsIllustration(
+                    Modifier.size(width = 96.dp, height = 88.dp),
+                    cardColor = Color.White,
+                    accent = start,
+                    badge = Color(0xFFFFB870),
+                    warning = toRenew > 0,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            // La prossima scadenza occupa tutta la larghezza del riquadro e va a capo se serve.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(onHero.copy(alpha = 0.16f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Event, contentDescription = null, tint = onHero, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
                 Text(
-                    if (toRenew == 0) stringResource(R.string.hero_all_good) else pluralStringResource(R.plurals.hero_to_renew, toRenew, toRenew),
-                    style = MaterialTheme.typography.headlineSmall,
+                    if (next == null) {
+                        stringResource(R.string.hero_no_expiry)
+                    } else {
+                        val (doc, person, info) = next
+                        val what = if (person.isNotBlank()) stringResource(R.string.calendar_of, docTitle(doc), person) else docTitle(doc)
+                        stringResource(R.string.hero_next, what, expiryLabel(info).replaceFirstChar { it.lowercase() })
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
                     color = onHero,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(counts, style = MaterialTheme.typography.bodyMedium, color = onHero.copy(alpha = 0.9f))
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(onHero.copy(alpha = 0.16f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        if (next == null) {
-                            stringResource(R.string.hero_no_expiry)
-                        } else {
-                            val (doc, person, info) = next
-                            val what = if (person.isNotBlank()) stringResource(R.string.calendar_of, docTitle(doc), person) else docTitle(doc)
-                            stringResource(R.string.hero_next, what, expiryLabel(info).replaceFirstChar { it.lowercase() })
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = onHero,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
-            CardsIllustration(
-                Modifier.size(width = 120.dp, height = 110.dp),
-                cardColor = Color.White,
-                accent = start,
-                badge = Color(0xFFFFB870),
-                warning = toRenew > 0,
-            )
         }
     }
 }

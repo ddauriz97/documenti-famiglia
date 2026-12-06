@@ -352,6 +352,10 @@
     <string name="notif_text_expired">%1$s has expired</string>
     <string name="notif_text_today">%1$s expires today</string>
     <string name="notif_text_tomorrow">%1$s expires tomorrow</string>
+    <string name="settings_updates">Updates</string>
+    <string name="updates_text">Installed version: %1$s. The app never connects to the internet: to look for a new version it opens the releases page in your browser. If you installed it from Google Play or F-Droid, updates arrive automatically.</string>
+    <string name="updates_button">Check for updates</string>
+    <string name="updates_tip">Tip: the free open-source app Obtainium can notify you automatically when a new version is published.</string>
     <plurals name="documents_count">
         <item quantity="one">%d document</item>
         <item quantity="other">%d documents</item>
