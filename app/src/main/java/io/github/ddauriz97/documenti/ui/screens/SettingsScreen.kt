@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.ddauriz97.documenti.backup.InvalidBackupException
 import io.github.ddauriz97.documenti.backup.WrongPasswordException
+import io.github.ddauriz97.documenti.calendar.CalendarSync
 import io.github.ddauriz97.documenti.security.AppLock
 import io.github.ddauriz97.documenti.ui.AppViewModel
 import kotlinx.coroutines.launch
@@ -94,6 +96,23 @@ fun SettingsScreen(vm: AppViewModel) {
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         restoreUri = uri
+    }
+
+    var calendarName by remember { mutableStateOf(currentCalendarName(context)) }
+    val addAll = rememberCalendarRequest { calendarId ->
+        calendarName = currentCalendarName(context)
+        busy = true
+        vm.addAllToCalendar(calendarId) { count ->
+            busy = false
+            scope.launch {
+                snackbar.showSnackbar(
+                    if (count > 0) "Scadenze aggiunte al calendario ($count documenti)" else "Nessuna scadenza futura da aggiungere",
+                )
+            }
+        }
+    }
+    val changeCalendar = rememberCalendarRequest(alwaysAsk = true) {
+        calendarName = currentCalendarName(context)
     }
 
     val version = remember {
@@ -152,6 +171,38 @@ fun SettingsScreen(vm: AppViewModel) {
                         Icon(Icons.Outlined.Restore, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Ripristina da backup")
+                    }
+                }
+            }
+
+            SectionTitle("Calendario")
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        "Le scadenze possono essere copiate nel calendario del telefono (per esempio Google Calendar): " +
+                            "un evento \"Rinnovare\" nel giorno del promemoria scelto e uno nel giorno della scadenza. " +
+                            "Nel calendario finiscono solo il tipo di documento e il nome, mai i numeri.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (calendarName != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Calendario scelto: $calendarName",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = addAll, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Outlined.Event, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Aggiungi tutte le scadenze")
+                    }
+                    if (calendarName != null) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = changeCalendar, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                            Text("Cambia calendario")
+                        }
                     }
                 }
             }
@@ -235,6 +286,11 @@ fun SettingsScreen(vm: AppViewModel) {
             },
         )
     }
+}
+
+private fun currentCalendarName(context: android.content.Context): String? {
+    val id = CalendarSync.savedCalendarId(context) ?: return null
+    return CalendarSync.calendars(context).firstOrNull { it.id == id }?.name
 }
 
 @Composable

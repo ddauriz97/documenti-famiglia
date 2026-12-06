@@ -46,6 +46,8 @@ data class Document(
     /** Ultimo giorno in cui è stata mandata una notifica di scadenza. */
     val lastNotifiedDay: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Id degli eventi creati nel calendario del telefono, separati da virgola. */
+    val calendarEvents: String? = null,
 )
 
 enum class DocType(val label: String, val defaultReminder: Int) {

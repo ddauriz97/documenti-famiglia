@@ -53,4 +53,7 @@ interface DocumentDao {
 
     @Query("UPDATE documenti SET lastNotifiedDay = :day WHERE id = :id")
     suspend fun setNotified(id: Long, day: Long)
+
+    @Query("UPDATE documenti SET calendarEvents = :events WHERE id = :id")
+    suspend fun setCalendarEvents(id: Long, events: String?)
 }

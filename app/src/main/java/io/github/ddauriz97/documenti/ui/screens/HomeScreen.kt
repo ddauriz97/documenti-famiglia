@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,6 +39,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -62,6 +66,7 @@ fun HomeScreen(vm: AppViewModel) {
     val persons by vm.persons.collectAsStateWithLifecycle()
     val documents by vm.documents.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var showShare by remember { mutableStateOf(false) }
 
     if (!documents.isNullOrEmpty()) NotificationPermissionRequest()
 
@@ -71,6 +76,11 @@ fun HomeScreen(vm: AppViewModel) {
             LargeTopAppBar(
                 title = { Text("Documenti") },
                 actions = {
+                    if (!documents.isNullOrEmpty()) {
+                        IconButton(onClick = { showShare = true }) {
+                            Icon(Icons.Outlined.Share, contentDescription = "Condividi documenti")
+                        }
+                    }
                     IconButton(onClick = { vm.navigate(Screen.Settings) }) {
                         Icon(Icons.Outlined.Settings, contentDescription = "Impostazioni e backup")
                     }
@@ -105,6 +115,19 @@ fun HomeScreen(vm: AppViewModel) {
             }
             else -> HomeList(vm, people, docs, padding)
         }
+    }
+
+    val people = persons
+    val docs = documents
+    if (showShare && people != null && docs != null) {
+        val order = people.withIndex().associate { it.value.id to it.index }
+        ShareDialog(
+            vm = vm,
+            documents = docs.sortedWith(compareBy({ order[it.personId] ?: Int.MAX_VALUE }, { it.docType.ordinal })),
+            names = people.associate { it.id to it.name },
+            preselected = emptySet(),
+            onDismiss = { showShare = false },
+        )
     }
 }
 

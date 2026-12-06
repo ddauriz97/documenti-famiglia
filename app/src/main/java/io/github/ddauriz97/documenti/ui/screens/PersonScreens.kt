@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,6 +60,7 @@ fun PersonDetailScreen(vm: AppViewModel, personId: Long) {
         .filter { it.personId == personId }
         .sortedWith(compareBy({ it.docType.ordinal }, { it.createdAt }))
     var confirmDelete by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -70,6 +72,11 @@ fun PersonDetailScreen(vm: AppViewModel, personId: Long) {
                     }
                 },
                 actions = {
+                    if (docs.isNotEmpty()) {
+                        IconButton(onClick = { showShare = true }) {
+                            Icon(Icons.Outlined.Share, contentDescription = "Condividi documenti")
+                        }
+                    }
                     IconButton(onClick = { vm.navigate(Screen.PersonEdit(person.id)) }) {
                         Icon(Icons.Outlined.Edit, contentDescription = "Modifica")
                     }
@@ -127,6 +134,16 @@ fun PersonDetailScreen(vm: AppViewModel, personId: Long) {
                 DocumentCard(doc) { vm.navigate(Screen.DocumentDetail(doc.id)) }
             }
         }
+    }
+
+    if (showShare) {
+        ShareDialog(
+            vm = vm,
+            documents = docs,
+            names = mapOf(person.id to person.name),
+            preselected = docs.map { it.id }.toSet(),
+            onDismiss = { showShare = false },
+        )
     }
 
     if (confirmDelete) {

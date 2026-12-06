@@ -7,6 +7,9 @@ App Android per tenere in un unico posto i documenti di tutta la famiglia
 
 - Una scheda per ogni persona, con codice fiscale e documenti
 - Numero, ente di rilascio, date e foto fronte/retro di ogni documento
+- Ritaglio delle foto trascinando i quattro angoli, con raddrizzamento automatico della prospettiva
+- Condivisione in un unico PDF (fronte e retro sulla stessa pagina) o come foto separate
+- Scadenze copiate nel calendario del telefono (Google Calendar) con promemoria
 - Un tocco su un dato per copiarlo, comodo per compilare moduli online
 - Elenco dei documenti da rinnovare e notifiche prima della scadenza
 - Modalità "mostra": foto a tutto schermo con luminosità al massimo

@@ -1,6 +1,8 @@
 package io.github.ddauriz97.documenti.ui.screens
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.widget.Toast
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,6 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -38,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -80,6 +87,17 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
     val doc = documents?.firstOrNull { it.id == documentId } ?: return
     val person = persons?.firstOrNull { it.id == doc.personId }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val requestCalendar = rememberCalendarRequest { calendarId ->
+        vm.addToCalendar(doc, calendarId) { ok ->
+            Toast.makeText(
+                context,
+                if (ok) "Scadenza aggiunta al calendario" else "Nessun evento futuro da aggiungere",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -98,6 +116,9 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showShare = true }) {
+                        Icon(Icons.Outlined.Share, contentDescription = "Condividi")
+                    }
                     IconButton(onClick = { vm.navigate(Screen.DocumentEdit(doc.id, doc.personId)) }) {
                         Icon(Icons.Outlined.Edit, contentDescription = "Modifica")
                     }
@@ -175,9 +196,42 @@ fun DocumentDetailScreen(vm: AppViewModel, documentId: Long) {
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
+                if (doc.calendarEvents.isNullOrBlank()) {
+                    OutlinedButton(onClick = requestCalendar, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Outlined.Event, contentDescription = null)
+                        Text("Aggiungi al calendario", modifier = Modifier.padding(start = 8.dp))
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Outlined.EventAvailable,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            "Nel calendario, si aggiorna da solo",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .weight(1f),
+                        )
+                        TextButton(onClick = { vm.removeFromCalendar(doc) }) { Text("Rimuovi") }
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showShare) {
+        ShareDialog(
+            vm = vm,
+            documents = listOf(doc),
+            names = mapOf(doc.personId to person?.name.orEmpty()),
+            preselected = setOf(doc.id),
+            onDismiss = { showShare = false },
+        )
     }
 
     if (confirmDelete) {
@@ -227,6 +281,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
     var back by rememberSaveable { mutableStateOf(existing?.backPhoto) }
     var target by rememberSaveable { mutableIntStateOf(0) }
     val addedPhotos = remember { mutableStateListOf<String>() }
+    var cropSource by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
@@ -242,10 +297,24 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
     fun importFrom(uri: Uri, isCamera: Boolean) {
         busy = true
         scope.launch {
-            val name = vm.importPhoto(uri)
+            val bitmap = vm.decodeForCrop(uri)
             if (isCamera) cameraTempFile(context).delete()
             busy = false
-            if (name != null) setPhoto(name)
+            if (bitmap != null) {
+                cropSource = bitmap
+            } else {
+                Toast.makeText(context, "Non riesco a leggere questa immagine", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun recrop(slot: Int) {
+        val name = (if (slot == 0) front else back) ?: return
+        target = slot
+        busy = true
+        scope.launch {
+            cropSource = vm.loadBitmap(name)
+            busy = false
         }
     }
 
@@ -299,6 +368,22 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
     }
 
     BackHandler { cancel() }
+
+    cropSource?.let { source ->
+        CropScreen(
+            source = source,
+            onCancel = { cropSource = null },
+            onConfirm = { result ->
+                cropSource = null
+                busy = true
+                scope.launch {
+                    vm.savePhoto(result)?.let { setPhoto(it) }
+                    busy = false
+                }
+            },
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -378,6 +463,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
                     name = front,
                     onCamera = { openCamera(0) },
                     onGallery = { openGallery(0) },
+                    onCrop = { recrop(0) },
                     onRemove = { front = null },
                     modifier = Modifier.weight(1f),
                 )
@@ -387,6 +473,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long) {
                     name = back,
                     onCamera = { openCamera(1) },
                     onGallery = { openGallery(1) },
+                    onCrop = { recrop(1) },
                     onRemove = { back = null },
                     modifier = Modifier.weight(1f),
                 )
@@ -474,10 +561,12 @@ private fun PhotoSlot(
     name: String?,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
+    onCrop: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp))
         PhotoBox(vm, name, label) {
             FilledTonalIconButton(
                 onClick = onRemove,
@@ -486,18 +575,14 @@ private fun PhotoSlot(
                     .size(32.dp)
                     .align(Alignment.TopEnd),
             ) {
-                Icon(Icons.Outlined.Close, contentDescription = "Rimuovi foto", modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Close, contentDescription = "Rimuovi foto $label", modifier = Modifier.size(18.dp))
             }
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 2.dp))
-            Row {
-                IconButton(onClick = onCamera) { Icon(Icons.Outlined.CameraAlt, contentDescription = "Scatta foto $label") }
-                IconButton(onClick = onGallery) { Icon(Icons.Outlined.PhotoLibrary, contentDescription = "Scegli foto $label") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            IconButton(onClick = onCamera) { Icon(Icons.Outlined.CameraAlt, contentDescription = "Scatta foto $label") }
+            IconButton(onClick = onGallery) { Icon(Icons.Outlined.PhotoLibrary, contentDescription = "Scegli foto $label") }
+            if (name != null) {
+                IconButton(onClick = onCrop) { Icon(Icons.Outlined.Crop, contentDescription = "Ritaglia foto $label") }
             }
         }
     }

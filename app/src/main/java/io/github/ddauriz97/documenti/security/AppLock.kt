@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 /** Stato di blocco dell'app: si richiude se resta in background più di [GRACE_MS]. */
 object AppLock {
     private const val GRACE_MS = 30_000L
+    /** Tempo concesso quando si esce per fotocamera, galleria, file o condivisione. */
+    private const val EXTERNAL_GRACE_MS = 5 * 60_000L
 
     var unlocked by mutableStateOf(false)
         private set
@@ -40,10 +42,8 @@ object AppLock {
 
     fun onStart() {
         if (!unlocked || authInProgress) return
-        if (externalActivity) {
-            externalActivity = false
-            return
-        }
-        if (SystemClock.elapsedRealtime() - backgroundAt > GRACE_MS) unlocked = false
+        val grace = if (externalActivity) EXTERNAL_GRACE_MS else GRACE_MS
+        externalActivity = false
+        if (SystemClock.elapsedRealtime() - backgroundAt > grace) unlocked = false
     }
 }
