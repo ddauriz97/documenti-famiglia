@@ -71,6 +71,7 @@ jobs:
             echo "STORE_PASS=$STORE_PASS" >> "$GITHUB_ENV"
             echo "KEY_PASS=${KEY_PASS:-$STORE_PASS}" >> "$GITHUB_ENV"
             echo "::add-mask::$STORE_PASS"
+            [ -n "$KEY_PASS" ] && echo "::add-mask::$KEY_PASS"
           fi
 
       - name: Esporta la chiave cifrata
@@ -84,8 +85,8 @@ jobs:
           java -jar pepk.jar \
             --keystore="${{ steps.prep.outputs.keystore }}" \
             --alias="${{ steps.prep.outputs.alias }}" \
-            --keystore-pass=env:STORE_PASS \
-            --key-pass=env:KEY_PASS \
+            --keystore-pass="$STORE_PASS" \
+            --key-pass="$KEY_PASS" \
             --output=chiave-per-google-play.zip \
             --include-cert \
             $ENC
