@@ -71,7 +71,7 @@ jobs:
             echo "STORE_PASS=$STORE_PASS" >> "$GITHUB_ENV"
             echo "KEY_PASS=${KEY_PASS:-$STORE_PASS}" >> "$GITHUB_ENV"
             echo "::add-mask::$STORE_PASS"
-            [ -n "$KEY_PASS" ] && echo "::add-mask::$KEY_PASS"
+            if [ -n "$KEY_PASS" ]; then echo "::add-mask::$KEY_PASS"; fi
           fi
 
       - name: Esporta la chiave cifrata
