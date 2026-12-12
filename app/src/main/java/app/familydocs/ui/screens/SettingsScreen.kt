@@ -84,6 +84,18 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /** Pagina delle versioni: la apre il browser, l'app non usa internet. */
+/** true se l'app è stata installata dal Google Play Store. */
+private fun installedFromPlay(context: android.content.Context): Boolean = runCatching {
+    val pm = context.packageManager
+    val installer = if (android.os.Build.VERSION.SDK_INT >= 30) {
+        pm.getInstallSourceInfo(context.packageName).installingPackageName
+    } else {
+        @Suppress("DEPRECATION")
+        pm.getInstallerPackageName(context.packageName)
+    }
+    installer == "com.android.vending"
+}.getOrDefault(false)
+
 private const val RELEASES_URL = "https://github.com/ddauriz97/documenti-famiglia/releases/latest"
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,6 +136,7 @@ fun SettingsScreen(vm: AppViewModel) {
         restoreUri = uri
     }
 
+    val fromPlayStore = remember { installedFromPlay(context) }
     var calendarName by remember { mutableStateOf(currentCalendarName(context)) }
     var calendarId by remember { mutableStateOf(CalendarSync.savedCalendarId(context)) }
     var autoRefresh by remember { mutableIntStateOf(0) }
@@ -357,6 +370,12 @@ fun SettingsScreen(vm: AppViewModel) {
             SectionTitle(stringResource(R.string.settings_updates))
             Card(shape = cardShape, colors = cardColors) {
                 Column(Modifier.padding(16.dp)) {
+                    // Installata da Google Play: gli aggiornamenti arrivano dallo store (e le regole di Play
+                    // non permettono di rimandare a download esterni).
+                    if (fromPlayStore) {
+                        Text(stringResource(R.string.updates_text_play, version), style = MaterialTheme.typography.bodyMedium)
+                        return@Column
+                    }
                     Text(stringResource(R.string.updates_text, version), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(16.dp))
                     Button(

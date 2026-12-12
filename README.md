@@ -100,7 +100,7 @@ Copies of documents have no legal value: they're for reference and for filling i
 
 ## Download
 
-Get the latest `.apk` from [**Releases**](https://github.com/ddauriz97/documenti-famiglia/releases/latest),
+The app will soon be on Google Play. Meanwhile, get the latest `.apk` from [**Releases**](https://github.com/ddauriz97/documenti-famiglia/releases/latest),
 open it on your phone and allow the installation. You need Android 9 or later.
 
 To check that the app really comes from this project, compare the signing certificate's SHA-256 fingerprint:
@@ -126,6 +126,10 @@ use Android Studio, or run `gradle assembleDebug` with JDK 17 and Gradle 8.11.
 
 All texts live in `tools/strings_part*.py`, with English and Italian side by side.
 `python3 tools/make_strings.py` regenerates the Android resources. New languages are welcome.
+
+## Privacy policy
+
+See [PRIVACY.md](PRIVACY.md).
 
 ## Credits
 

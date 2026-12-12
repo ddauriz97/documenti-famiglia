@@ -399,6 +399,7 @@
     <string name="avatar_van">Furgone</string>
     <string name="avatar_camper">Camper</string>
     <string name="avatar_sailboat">Barca</string>
+    <string name="updates_text_play">Versione installata: %1$s. Gli aggiornamenti arrivano da soli da Google Play.</string>
     <plurals name="documents_count">
         <item quantity="one">%d documento</item>
         <item quantity="other">%d documenti</item>

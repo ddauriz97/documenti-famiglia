@@ -18,7 +18,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import strings_part1, strings_part2, strings_part3  # noqa: E402,F401
-from strings_part1 import S, P  # noqa: E402
+from strings_part1 import S, P  # noqa: E402,F401
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'avatars'))
+import make_avatars  # noqa: E402
 
 FONT_DIR = os.path.join(ROOT, 'app', 'src', 'main', 'res', 'font')
 OUT = os.path.join(ROOT, 'docs', 'screenshots')
@@ -214,11 +216,16 @@ def doc_card(c, icon_name, title, number=None, pill=None, flag=''):
 <span class="muted">{icon('chevron_right')}</span></div>'''
 
 
-def person_card(c, letter, color, name, sub, warning=False, vehicle=False):
+def animal(name, size):
+    return f'<div style="width:{size}px;height:{size}px;border-radius:50%;overflow:hidden;flex:none">{make_avatars.to_svg(name, size)}</div>'
+
+
+def person_card(c, letter, color, name, sub, warning=False, vehicle=False, pic=None):
     av = icon('directions_car', 22, '#fff') if vehicle else letter
     warn = f'<span style="color:{c["error"]};margin-right:4px">{icon("warning")}</span>' if warning else ''
+    avatar = animal(pic, 44) if pic else f'<div class="avatar" style="background:{color}">{av}</div>'
     return f'''<div class="card row" style="padding:16px">
-<div class="avatar" style="background:{color}">{av}</div>
+{avatar}
 <div style="flex:1;margin-left:14px"><div class="titleM">{name}</div><div class="bodyM muted">{sub}</div></div>
 {warn}<span class="muted">{icon('chevron_right')}</span></div>'''
 
@@ -251,11 +258,11 @@ def screen_home(lang, c, dark=False):
  {icon('flight')}<div style="flex:1;margin-left:14px"><div class="titleM">{t('doc_passport', lang)}</div><div class="bodyM">Sofia Bianchi</div></div>
  <span class="labelL">{soon}</span></div>
 <div class="section">{t('section_family', lang)}</div>
-{person_card(c, 'G', AVATARS[0], 'Giulia Bianchi', pl('documents_count', 4, lang))}
-{person_card(c, 'M', AVATARS[1], 'Marco Bianchi', pl('documents_count', 3, lang))}
-{person_card(c, 'S', AVATARS[2], 'Sofia Bianchi', pl('documents_count', 2, lang), warning=True)}
+{person_card(c, 'G', AVATARS[0], 'Giulia Bianchi', pl('documents_count', 4, lang), pic='fox')}
+{person_card(c, 'M', AVATARS[1], 'Marco Bianchi', pl('documents_count', 3, lang), pic='bear')}
+{person_card(c, 'S', AVATARS[2], 'Sofia Bianchi', pl('documents_count', 2, lang), warning=True, pic='rabbit')}
 <div class="section">{t('section_vehicles', lang)}</div>
-{person_card(c, '', AVATARS[3], 'Fiat Panda', 'AB123CD · ' + pl('documents_count', 3, lang), vehicle=True)}
+{person_card(c, '', AVATARS[3], 'Fiat Panda', 'AB123CD · ' + pl('documents_count', 3, lang), vehicle=True, pic='car')}
 </div>
 <div class="fab">{icon('add')}<span>{t('add', lang)}</span></div><div class="navbar"></div></div>'''
 
@@ -293,7 +300,7 @@ def screen_person(lang, c):
 <div class="bar"><span class="ib">{icon('arrow_back')}</span><div class="title">Giulia Bianchi</div>
  <span class="ib">{icon('share')}</span><span class="ib">{icon('edit')}</span><span class="ib">{icon('delete')}</span></div>
 <div class="content gap10">
-<div class="row" style="padding:8px 0"><div class="avatar" style="width:64px;height:64px;font-size:24px;background:{AVATARS[0]}">G</div>
+<div class="row" style="padding:8px 0">{animal('fox', 64)}
  <div style="margin-left:16px"><div style="font-size:24px;font-weight:700;line-height:32px">Giulia Bianchi</div><div class="bodyM muted">{years}</div></div></div>
 <div class="card" style="padding:4px 0">
  <div class="inforow"><div><div class="l">{t('fiscal_code', lang)}</div><div class="v mono">BNCGLI88C52A944I</div></div><span class="copy">{icon('content_copy')}</span></div>
@@ -313,40 +320,52 @@ def screen_person(lang, c):
 
 
 def screen_share(lang, c):
-    behind = screen_home(lang, c).replace('<div class="screen">', '<div class="screen" style="position:absolute;inset:0">', 1)
-    docs = [(t('doc_id_card', lang), 'Giulia Bianchi', True), (t('doc_id_card', lang), 'Marco Bianchi', True),
-            (t('doc_passport', lang), 'Sofia Bianchi', True), (t('doc_driving_licence', lang), 'Marco Bianchi', False)]
+    def check(on, mixed=False):
+        if on or mixed:
+            mark = icon('remove' if mixed else 'check', 16, c['onPrimary'])
+            return f'<span style="width:18px;height:18px;border-radius:2px;background:{c["primary"]};display:flex;align-items:center;justify-content:center;flex:none">{mark}</span>'
+        return f'<span style="width:18px;height:18px;border-radius:2px;border:2px solid {c["onSurfaceVariant"]};flex:none"></span>'
 
-    def check(on):
+    def chip(text, on):
         if on:
-            return f'<span style="width:18px;height:18px;border-radius:2px;background:{c["primary"]};display:flex;align-items:center;justify-content:center">{icon("check", 16, c["onPrimary"])}</span>'
-        return f'<span style="width:18px;height:18px;border-radius:2px;border:2px solid {c["onSurfaceVariant"]}"></span>'
+            return f'<span class="labelL" style="height:32px;padding:0 12px;border-radius:8px;background:{c["secondaryContainer"]};color:{c["onSecondaryContainer"]};display:flex;align-items:center;gap:6px">{icon("check", 18, c["onSecondaryContainer"])}{text}</span>'
+        return f'<span class="labelL" style="height:32px;padding:0 12px;border-radius:8px;border:1px solid {c["outline"]};display:flex;align-items:center">{text}</span>'
 
-    def radio(on):
-        inner = f'<span style="width:10px;height:10px;border-radius:50%;background:{c["primary"]}"></span>' if on else ''
-        col = c['primary'] if on else c['onSurfaceVariant']
-        return f'<span style="width:20px;height:20px;border-radius:50%;border:2px solid {col};display:flex;align-items:center;justify-content:center;flex:none">{inner}</span>'
+    def group(pic, name, sub, state, docs=None):
+        selected = state in ('on', 'mixed')
+        sub_color = c['primary'] if selected else c['onSurfaceVariant']
+        head = (f'<div class="row" style="padding:12px 8px 12px 14px;gap:12px">{animal(pic, 40)}'
+                f'<div style="flex:1"><div class="titleM">{name}</div><div class="bodyS" style="color:{sub_color}">{sub}</div></div>'
+                f'{check(state == "on", state == "mixed")}<span class="muted" style="margin:0 4px 0 10px">{icon("expand_less" if docs else "expand_more")}</span></div>')
+        body = ''
+        if docs:
+            body = f'<div style="height:1px;background:{c["outlineVariant"]};margin:0 14px"></div>' + ''.join(
+                f'<div class="row" style="padding:9px 16px 9px 18px;gap:16px">{icon(ic, 22, c["primary"])}'
+                f'<div style="flex:1"><div style="font-size:16px;line-height:22px">{title}</div><div class="bodyS muted">{exp}</div></div>{check(on)}</div>'
+                for ic, title, exp, on in docs)
+        return f'<div class="card" style="padding:0;overflow:hidden">{head}{body}</div>'
 
-    rows = ''.join(f'<div class="row" style="height:48px;gap:12px">{check(on)}<div><div style="font-size:16px;line-height:22px">{a}</div><div class="bodyS muted">{b}</div></div></div>' for a, b, on in docs)
-    wm = 'Copy for Hotel Roma check-in' if lang == 'en' else 'Copia per check-in Hotel Roma'
-    return f'''<div class="screen">{behind}<div style="position:absolute;inset:0;background:rgba(0,0,0,.32)"></div>
-<div style="position:absolute;left:20px;right:20px;top:92px;background:{c['high']};border-radius:28px;padding:24px">
- <div style="font-size:24px;font-weight:700;line-height:32px;margin-bottom:16px">{t('share_title_many', lang)}</div>
- <div class="labelL" style="color:{c['primary']}">{t('share_documents_label', lang)}</div>{rows}
- <div style="height:1px;background:{c['outlineVariant']};margin:8px 0"></div>
- <div class="labelL" style="color:{c['primary']}">{t('share_format', lang)}</div>
- <div class="row" style="gap:12px;padding:6px 0">{radio(True)}<div><div style="font-size:16px;line-height:22px">{t('share_pdf', lang)}</div><div class="bodyS muted">{t('share_pdf_desc', lang)}</div></div></div>
- <div class="row" style="gap:12px;padding:6px 0">{radio(False)}<div><div style="font-size:16px;line-height:22px">{t('share_images', lang)}</div><div class="bodyS muted">{t('share_images_desc', lang)}</div></div></div>
- <div style="height:1px;background:{c['outlineVariant']};margin:8px 0"></div>
- <div class="labelL" style="color:{c['primary']};margin-bottom:10px">{t('share_protection', lang)}</div>
- <div style="border:2px solid {c['primary']};border-radius:4px;padding:12px 14px;position:relative">
-  <span style="position:absolute;top:-9px;left:10px;background:{c['high']};padding:0 4px;font-size:12px;color:{c['primary']}">{t('watermark', lang)}</span>
-  <span style="font-size:16px">{wm}</span></div>
- <div class="bodyS muted" style="padding:4px 16px 0">{t('watermark_desc', lang)}</div>
- <div class="row" style="height:44px;gap:12px">{check(True)}<span class="bodyM">{t('watermark_date', lang)}</span></div>
- <div class="row" style="height:44px;gap:12px">{check(False)}<span class="bodyM">{t('redact_option', lang)}</span></div>
- <div class="row labelL" style="justify-content:flex-end;gap:28px;margin-top:12px;color:{c['primary']}"><span>{t('cancel', lang)}</span><span>{t('share', lang)}</span></div>
-</div><div class="navbar"></div></div>'''
+    def y(d_en, d_it):
+        return t('expires_on', lang, d_en if lang == 'en' else d_it)
+    giulia = [('badge', t('doc_id_card', lang), y('12 Mar 2031', '12 mar 2031'), True),
+              ('local_hospital', t('doc_health_card', lang), y('5 Oct 2029', '5 ott 2029'), False),
+              ('flight', t('doc_passport', lang), y('20 Jun 2032', '20 giu 2032'), True),
+              ('directions_car', t('doc_driving_licence', lang), y('3 Feb 2030', '3 feb 2030'), False)]
+    cats = [(t('share_cat_all', lang), True), (t('share_cat_identity', lang), False),
+            (t('share_cat_health', lang), False), (t('share_cat_vehicle', lang), False)]
+    return f'''<div class="screen">{status_bar(c)}
+<div class="bar"><span class="ib">{icon('close')}</span><div class="title">{t('share_choose_title', lang)}</div></div>
+<div class="content gap10">
+<div class="row" style="gap:8px">{''.join(chip(a, b) for a, b in cats)}</div>
+{group('fox', 'Giulia Bianchi', t('share_person_selected', lang, 2, 4), 'mixed', giulia)}
+{group('bear', 'Marco Bianchi', t('share_person_selected', lang, 3, 3), 'on')}
+{group('rabbit', 'Sofia Bianchi', pl('share_person_docs', 2, lang), 'off')}
+{group('car', 'Fiat Panda', pl('share_person_docs', 3, lang), 'off')}
+</div>
+<div class="row" style="position:absolute;left:0;right:0;bottom:0;background:{c['cont']};padding:12px 16px 30px">
+ <span style="flex:1;font-size:16px">{pl('share_selected_count', 5, lang)}</span>
+ <span class="labelL" style="background:{c['primary']};color:{c['onPrimary']};border-radius:999px;padding:10px 24px">{t('next', lang)}</span></div>
+<div class="navbar"></div></div>'''
 
 
 def screen_crop(lang, c):

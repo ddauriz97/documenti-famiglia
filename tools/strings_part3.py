@@ -153,3 +153,6 @@ s('avatar_scooter', 'Scooter', 'Scooter')
 s('avatar_van', 'Van', 'Furgone')
 s('avatar_camper', 'Camper', 'Camper')
 s('avatar_sailboat', 'Boat', 'Barca')
+
+# Versione installata da Google Play
+s('updates_text_play', 'Installed version: %1$s. Updates arrive automatically from Google Play.', 'Versione installata: %1$s. Gli aggiornamenti arrivano da soli da Google Play.')

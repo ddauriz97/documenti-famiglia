@@ -399,6 +399,7 @@
     <string name="avatar_van">Van</string>
     <string name="avatar_camper">Camper</string>
     <string name="avatar_sailboat">Boat</string>
+    <string name="updates_text_play">Installed version: %1$s. Updates arrive automatically from Google Play.</string>
     <plurals name="documents_count">
         <item quantity="one">%d document</item>
         <item quantity="other">%d documents</item>

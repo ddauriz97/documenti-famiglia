@@ -101,7 +101,7 @@ Le copie dei documenti non hanno valore legale: servono come promemoria e per co
 
 ## Scarica
 
-Scarica l'ultimo `.apk` dalle [**Release**](https://github.com/ddauriz97/documenti-famiglia/releases/latest),
+L'app arriverà presto su Google Play. Nel frattempo scarica l'ultimo `.apk` dalle [**Release**](https://github.com/ddauriz97/documenti-famiglia/releases/latest),
 aprilo dal telefono e consenti l'installazione. Serve Android 9 o successivo.
 
 Per verificare che l'app venga davvero da questo progetto, confronta l'impronta SHA-256 del certificato di firma:
@@ -127,6 +127,10 @@ compilarla sul computer usa Android Studio, oppure `gradle assembleDebug` con JD
 
 Tutti i testi sono in `tools/strings_part*.py`, con inglese e italiano affiancati.
 `python3 tools/make_strings.py` rigenera le risorse Android. Nuove lingue sono benvenute.
+
+## Informativa sulla privacy
+
+Vedi [PRIVACY.md](PRIVACY.md).
 
 ## Riconoscimenti
 
