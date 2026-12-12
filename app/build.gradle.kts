@@ -13,13 +13,13 @@ val buildNumber = (project.findProperty("buildNumber") as String?)?.toIntOrNull(
 val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE_FILE")
 
 android {
-    namespace = "io.github.ddauriz97.documenti"
-    compileSdk = 35
+    namespace = "app.familydocs"
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.ddauriz97.documenti"
+        applicationId = "app.familydocs"
         minSdk = 28
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
         // Lingue dell'app: anche i testi delle librerie (es. il calendario) restano coerenti.

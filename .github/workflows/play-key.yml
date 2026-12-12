@@ -1,0 +1,106 @@
+name: Esporta la chiave per Google Play
+
+# Da avviare a mano (Actions > Esporta la chiave per Google Play > Run workflow).
+# Prepara la chiave di firma dell'app cifrata con la chiave pubblica di Google, come chiede
+# Play Console in "Firma dell'app" > "Esporta e carica una chiave da un archivio chiavi Java".
+# Il file prodotto si può aprire solo da Google: viene messo in una release in bozza, visibile solo a te.
+# Senza chiave di cifratura fa solo una prova con chiavi finte, per controllare che lo strumento funzioni.
+
+on:
+  workflow_dispatch:
+    inputs:
+      encryption_key:
+        description: "Chiave di cifratura di Google (testo del file .pem o codice esadecimale). Vuoto = prova"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Scarica lo strumento di Google (pepk)
+        run: |
+          curl -sSfL -o pepk.jar https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
+          java -jar pepk.jar --help 2>&1 | head -60 || true
+
+      - name: Prepara chiavi
+        id: prep
+        env:
+          ENCRYPTION_KEY: ${{ inputs.encryption_key }}
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -e
+          if [ -z "$ENCRYPTION_KEY" ]; then
+            echo "Prova con chiavi finte."
+            keytool -genkeypair -keystore test.jks -storepass prova123 -keypass prova123 -alias prova \
+              -keyalg RSA -keysize 2048 -validity 100 -dname "CN=Prova" -noprompt
+            openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out google_test.pem 2>/dev/null
+            openssl rsa -in google_test.pem -pubout -out encryption_public_key.pem 2>/dev/null
+            {
+              echo "keystore=test.jks"; echo "alias=prova"; echo "mode=pem"; echo "test=1"
+            } >> "$GITHUB_OUTPUT"
+            echo "STORE_PASS=prova123" >> "$GITHUB_ENV"
+            echo "KEY_PASS=prova123" >> "$GITHUB_ENV"
+          else
+            if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::Manca la chiave nei Secrets"; exit 1; fi
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            if printf '%s' "$ENCRYPTION_KEY" | grep -q "BEGIN PUBLIC KEY"; then
+              # Il testo incollato può arrivare su una sola riga: lo rimetto in forma PEM.
+              body=$(printf '%s' "$ENCRYPTION_KEY" | sed 's/-----BEGIN PUBLIC KEY-----//; s/-----END PUBLIC KEY-----//' | tr -d ' \n\r\t')
+              { echo "-----BEGIN PUBLIC KEY-----"; printf '%s\n' "$body" | fold -w 64; echo "-----END PUBLIC KEY-----"; } > encryption_public_key.pem
+              openssl pkey -pubin -in encryption_public_key.pem -noout
+              echo "mode=pem" >> "$GITHUB_OUTPUT"
+            else
+              printf '%s' "$ENCRYPTION_KEY" | tr -d ' \n\r\t' > encryption_key.hex
+              echo "mode=hex" >> "$GITHUB_OUTPUT"
+            fi
+            {
+              echo "keystore=$RUNNER_TEMP/release.jks"; echo "alias=$KEY_ALIAS"; echo "test=0"
+            } >> "$GITHUB_OUTPUT"
+            echo "STORE_PASS=$STORE_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASS=${KEY_PASS:-$STORE_PASS}" >> "$GITHUB_ENV"
+            echo "::add-mask::$STORE_PASS"
+          fi
+
+      - name: Esporta la chiave cifrata
+        run: |
+          set -e
+          if [ "${{ steps.prep.outputs.mode }}" = "pem" ]; then
+            ENC="--rsa-aes-encryption --encryption-key-path=encryption_public_key.pem"
+          else
+            ENC="--encryptionkey=$(cat encryption_key.hex)"
+          fi
+          java -jar pepk.jar \
+            --keystore="${{ steps.prep.outputs.keystore }}" \
+            --alias="${{ steps.prep.outputs.alias }}" \
+            --keystore-pass=env:STORE_PASS \
+            --key-pass=env:KEY_PASS \
+            --output=chiave-per-google-play.zip \
+            --include-cert \
+            $ENC
+          rm -f "$RUNNER_TEMP/release.jks"
+          ls -la chiave-per-google-play.zip
+          unzip -l chiave-per-google-play.zip
+
+      - name: Metti il file in una release in bozza (visibile solo a te)
+        if: steps.prep.outputs.test == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete chiave-play --yes 2>/dev/null || true
+          gh release create chiave-play --draft \
+            --title "Chiave per Google Play (bozza privata, da cancellare dopo l'uso)" \
+            --notes "File da caricare in Play Console > Firma dell'app. È cifrato: lo può aprire solo Google. Dopo averlo caricato, cancella questa bozza." \
+            chiave-per-google-play.zip
