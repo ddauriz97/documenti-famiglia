@@ -17,7 +17,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import strings_part1, strings_part2, strings_part3  # noqa: E402,F401
+import strings_part1, strings_part2, strings_part3, strings_part4  # noqa: E402,F401
 from strings_part1 import S, P  # noqa: E402,F401
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'avatars'))
 import make_avatars  # noqa: E402
@@ -25,6 +25,7 @@ import make_avatars  # noqa: E402
 FONT_DIR = os.path.join(ROOT, 'app', 'src', 'main', 'res', 'font')
 OUT = os.path.join(ROOT, 'docs', 'screenshots')
 W, H = 393, 852
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 
 LIGHT = dict(
     primary='#1A73C8', onPrimary='#FFFFFF', primaryContainer='#D3E4FF', onPrimaryContainer='#001C3A',
@@ -230,6 +231,35 @@ def person_card(c, letter, color, name, sub, warning=False, vehicle=False, pic=N
 {warn}<span class="muted">{icon('chevron_right')}</span></div>'''
 
 
+# Tessere di fantasia, senza marchi veri: nome, icona, colore (CardColors in CardCatalog.kt), a chi, saldo.
+STORE_CARDS = [
+    (('Supermarket', 'Supermercato'), 'shopping_cart', '#2E7D32', 'Giulia Bianchi', None),
+    (('Gift card', 'Carta regalo'), 'loyalty', '#7B3FA0', 'Marco Bianchi', ('€35.50', '35,50 €')),
+    (('Pharmacy', 'Farmacia'), 'local_pharmacy', '#00766C', 'Giulia Bianchi', None),
+]
+
+
+def card_tile(card, lang):
+    """Come StoreCardTile in CardScreens.kt."""
+    i = 0 if lang == 'en' else 1
+    name, icon_name, color, holder, balance = card
+    amount = f'<span class="labelL">{balance[i]}</span>' if balance else ''
+    return f'''<div style="width:158px;height:{158 / 1.586:.1f}px;flex:none;border-radius:18px;background:{color};color:#fff;padding:12px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="row" style="justify-content:space-between">{icon(icon_name, 20, '#fff')}{amount}</div>
+<div><div class="titleM">{name[i]}</div><div class="labelM">{holder}</div></div></div>'''
+
+
+def ean13(first12):
+    """Moduli (0 e 1) di un EAN-13 vero, con la cifra di controllo. Restituisce (numero, moduli)."""
+    left = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011']
+    parity = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL']
+    total = sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(first12))
+    code = first12 + str(-total % 10)
+    right = [''.join('10'[int(b)] for b in p) for p in left]
+    bits = ''.join(left[int(d)] if p == 'L' else right[int(d)][::-1] for d, p in zip(code[1:7], parity[int(code[0])]))
+    return code, '101' + bits + '01010' + ''.join(right[int(d)] for d in code[7:]) + '101'
+
+
 # ---------- Schermate ----------
 
 def screen_home(lang, c, dark=False):
@@ -253,6 +283,8 @@ def screen_home(lang, c, dark=False):
  </div>
  <div class="row bodyM" style="margin-top:14px;background:rgba(255,255,255,.16);border-radius:16px;padding:10px 14px;gap:10px">{icon('event', 18, '#fff')}<span>{next_text}</span></div>
 </div>
+<div class="row"><div class="section" style="flex:1">{t('cards_title', lang)}</div><span class="labelL" style="color:{c['primary']};padding:12px 12px 4px">{t('cards_see_all', lang)}</span></div>
+<div style="display:flex;gap:10px;margin-right:-16px;overflow:hidden">{''.join(card_tile(card, lang) for card in STORE_CARDS)}</div>
 <div class="section">{t('section_to_renew', lang)}</div>
 <div class="row" style="background:{c['tertiaryContainer']};color:{c['onTertiaryContainer']};border-radius:20px;padding:16px">
  {icon('flight')}<div style="flex:1;margin-left:14px"><div class="titleM">{t('doc_passport', lang)}</div><div class="bodyM">Sofia Bianchi</div></div>
@@ -421,6 +453,35 @@ def screen_privacy(lang, c):
 </div><div class="navbar"></div></div>'''
 
 
+def screen_card(lang, c):
+    """Una carta a scalare alla cassa, come CardShowScreen in CardScreens.kt."""
+    i = 0 if lang == 'en' else 1
+    name, _, color, holder, balance = STORE_CARDS[1]
+    code, modules = ean13('209900012345')
+    m = 2.8  # 7 punti dello schermo a 2.5x: barre nitide
+    bars = ''.join(f'<rect x="{k * m:.1f}" y="0" width="{m}" height="130"/>' for k, bit in enumerate(modules) if bit == '1')
+    return f'''<div class="screen">{status_bar(c)}
+<div class="bar"><span class="ib">{icon('arrow_back')}</span>
+ <div style="flex:1;padding-left:4px"><div class="title" style="padding-left:0">{name[i]}</div><div class="sub">{holder}</div></div>
+ <span class="ib">{icon('edit')}</span><span class="ib">{icon('delete')}</span></div>
+<div class="content" style="padding-top:16px">
+<div style="background:#fff;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;align-items:center">
+ <div style="width:100%;height:14px;background:{color}"></div>
+ <svg style="margin-top:24px" width="{len(modules) * m:.1f}" height="130" shape-rendering="crispEdges">{bars}</svg>
+ <div class="titleM mono" style="color:#000;padding:12px 16px;margin:16px 0 12px">{code}</div></div>
+<div class="card" style="margin-top:16px;padding:16px">
+ <div class="labelM muted">{t('card_balance', lang)}</div>
+ <div style="font-size:28px;font-weight:700;line-height:36px">{balance[i]}</div>
+ <div class="bodyS muted">{t('card_balance_updated', lang, ('12 Nov 2026', '12 nov 2026')[i])}</div>
+ <div class="row" style="gap:12px;margin-top:12px">
+  <div class="row labelL" style="flex:1;height:40px;border-radius:999px;background:{c['primary']};color:{c['onPrimary']};justify-content:center;gap:8px">{icon('remove', 24, c['onPrimary'])}{t('card_spend', lang)}</div>
+  <div class="btn-outline" style="flex:1">{icon('add')}{t('card_top_up', lang)}</div></div></div>
+<div class="card" style="margin-top:16px;padding:4px 0">
+ <div class="inforow"><div><div class="l">{t('card_pin', lang)}</div><div class="v mono">4821</div></div><span class="copy">{icon('content_copy')}</span></div>
+ <div class="inforow"><div><div class="l">{t('field_expiry', lang)}</div><div class="v">{('31 Dec 2028', '31 dic 2028')[i]}</div></div></div></div>
+</div><div class="navbar"></div></div>'''
+
+
 def phone(img, width):
     return f'''<div style="width:{width}px;border-radius:{width * 0.12}px;background:#0B0F0F;padding:{width * 0.03}px;box-shadow:0 30px 60px rgba(0,0,0,.35)">
 <img src="{_img64(img)}" style="width:100%;display:block;border-radius:{width * 0.095}px"></div>'''
@@ -453,9 +514,10 @@ def main():
         ('01-home', screen_home, LIGHT), ('02-document', screen_document, LIGHT), ('03-person', screen_person, LIGHT),
         ('04-share', screen_share, LIGHT), ('05-crop', screen_crop, LIGHT), ('06-privacy', screen_privacy, LIGHT),
         ('07-home-dark', lambda lang, c: screen_home(lang, c, True), DARK),
+        ('08-card', screen_card, LIGHT),
     ]
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        browser = p.chromium.launch(executable_path=CHROME)
         page = browser.new_page(viewport={'width': W, 'height': H}, device_scale_factor=2.5)
         for lang in ('en', 'it'):
             out = os.path.join(OUT, lang)

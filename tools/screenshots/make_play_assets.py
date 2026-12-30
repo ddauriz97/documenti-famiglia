@@ -16,6 +16,7 @@ OUT = os.path.join(ms.ROOT, 'docs', 'play')
 CAPTIONS = {
     '01-home': ('All your family\'s documents, in one place', 'Tutti i documenti di famiglia, in un posto solo'),
     '02-document': ('Front, back and expiry date always at hand', 'Fronte, retro e scadenza sempre a portata di mano'),
+    '08-card': ('Store cards ready at the checkout', 'Le tessere dei negozi pronte alla cassa'),
     '04-share': ('Share several documents as one PDF', 'Condividi più documenti in un unico PDF'),
     '03-person': ('ID numbers, health info and emergency contacts', 'Codici, dati sanitari e contatti di emergenza'),
     '05-crop': ('Crop the photo of a document in seconds', 'Ritaglia la foto di un documento in un attimo'),
@@ -62,7 +63,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     head = f'<html><head><meta charset="utf-8"><style>{ms.css(ms.LIGHT)} body{{margin:0}}</style></head><body>'
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        browser = p.chromium.launch(executable_path=ms.CHROME)
 
         def render(html, w, h, scale, path):
             page = browser.new_page(viewport={'width': w, 'height': h}, device_scale_factor=scale)

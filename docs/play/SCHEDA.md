@@ -122,7 +122,7 @@ Note: copies stored in the app do not replace the original documents.
 |---|---|
 | Icona 512×512 | `icon-512.png` |
 | Immagine in evidenza 1024×500 | `it/feature-1024x500.png` · `en/feature-1024x500.png` |
-| Screenshot telefono (7) | `it/phone-01.png` … `phone-07.png` · `en/…` |
+| Screenshot telefono (8, il massimo consentito) | `it/phone-01.png` … `phone-08.png` · `en/…` |
 
 Le immagini si rigenerano con `tools/screenshots/make_screenshots.py` e poi `tools/screenshots/make_play_assets.py`.
 
