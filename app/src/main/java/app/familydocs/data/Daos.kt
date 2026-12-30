@@ -90,3 +90,35 @@ interface AttachmentDao {
     @Query("DELETE FROM allegati")
     suspend fun deleteAll()
 }
+
+@Dao
+interface StoreCardDao {
+    /** Le più usate per prime. */
+    @Query("SELECT * FROM tessere ORDER BY uses DESC, lastUsedAt DESC, name COLLATE NOCASE")
+    fun observeAll(): Flow<List<StoreCard>>
+
+    @Query("SELECT * FROM tessere")
+    suspend fun getAll(): List<StoreCard>
+
+    @Insert
+    suspend fun insert(card: StoreCard): Long
+
+    @Update
+    suspend fun update(card: StoreCard)
+
+    @Delete
+    suspend fun delete(card: StoreCard)
+
+    @Query("DELETE FROM tessere")
+    suspend fun deleteAll()
+
+    /** Conta un uso; riaprire la tessera entro [pause] millisecondi vale come lo stesso uso. */
+    @Query("UPDATE tessere SET uses = uses + 1, lastUsedAt = :now WHERE id = :id AND (lastUsedAt IS NULL OR :now - lastUsedAt > :pause)")
+    suspend fun markUsed(id: Long, now: Long, pause: Long)
+
+    @Query("UPDATE tessere SET balance = COALESCE(balance, 0) + :delta, balanceAt = :now WHERE id = :id")
+    suspend fun changeBalance(id: Long, delta: Long, now: Long)
+
+    @Query("UPDATE tessere SET lastNotifiedDay = :day WHERE id = :id")
+    suspend fun setNotified(id: Long, day: Long)
+}

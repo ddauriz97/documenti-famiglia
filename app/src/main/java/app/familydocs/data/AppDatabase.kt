@@ -9,11 +9,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import app.familydocs.security.KeyManager
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
-@Database(entities = [Person::class, Document::class, Attachment::class], version = 6, exportSchema = false)
+@Database(entities = [Person::class, Document::class, Attachment::class, StoreCard::class], version = 7, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun persons(): PersonDao
     abstract fun documents(): DocumentDao
     abstract fun attachments(): AttachmentDao
+    abstract fun cards(): StoreCardDao
 
     companion object {
         @Volatile
@@ -89,6 +90,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `tessere` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`prepaid` INTEGER NOT NULL, " +
+                        "`code` TEXT NOT NULL, " +
+                        "`format` TEXT, " +
+                        "`personId` INTEGER, " +
+                        "`colorIndex` INTEGER NOT NULL, " +
+                        "`balance` INTEGER, " +
+                        "`currency` TEXT, " +
+                        "`balanceAt` INTEGER, " +
+                        "`pin` TEXT NOT NULL, " +
+                        "`expiryDate` INTEGER, " +
+                        "`notes` TEXT NOT NULL, " +
+                        "`uses` INTEGER NOT NULL, " +
+                        "`lastUsedAt` INTEGER, " +
+                        "`lastNotifiedDay` INTEGER, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`personId`) REFERENCES `persone`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tessere_personId` ON `tessere` (`personId`)")
+            }
+        }
+
         private fun build(context: Context): AppDatabase {
             System.loadLibrary("sqlcipher")
             // La password del database è casuale, generata al primo avvio e
@@ -96,7 +124,7 @@ abstract class AppDatabase : RoomDatabase() {
             val passphrase = KeyManager.databasePassphrase(context)
             return Room.databaseBuilder(context, AppDatabase::class.java, "documenti.db")
                 .openHelperFactory(SupportOpenHelperFactory(passphrase))
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
         }
     }

@@ -14,8 +14,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.familydocs.MainActivity
 import app.familydocs.R
-import app.familydocs.data.Document
-import app.familydocs.data.title
 
 object Notifications {
     private const val CHANNEL_ID = "scadenze"
@@ -33,7 +31,7 @@ object Notifications {
     }
 
     @SuppressLint("MissingPermission")
-    fun showExpiry(context: Context, document: Document, personName: String, daysLeft: Long) {
+    fun showExpiry(context: Context, notificationId: Int, name: String, personName: String, card: Boolean, daysLeft: Long) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -43,15 +41,18 @@ object Notifications {
 
         val title = context.getString(
             when {
+                card && daysLeft < 0 -> R.string.notif_card_expired
+                card && daysLeft == 0L -> R.string.notif_card_today
+                card -> R.string.notif_card_soon
                 daysLeft < 0 -> R.string.notif_title_expired
                 daysLeft == 0L -> R.string.notif_title_today
                 else -> R.string.notif_title_soon
             },
         )
         val what = if (personName.isNotBlank()) {
-            context.getString(R.string.calendar_of, document.title(context), personName)
+            context.getString(R.string.calendar_of, name, personName)
         } else {
-            document.title(context)
+            name
         }
         val text = when {
             daysLeft < 0 -> context.getString(R.string.notif_text_expired, what)
@@ -68,7 +69,7 @@ object Notifications {
         val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(context.getString(R.string.notif_public_text))
+            .setContentText(context.getString(if (card) R.string.notif_card_public else R.string.notif_public_text))
             .build()
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -81,6 +82,6 @@ object Notifications {
             .setPublicVersion(publicVersion)
             .build()
 
-        NotificationManagerCompat.from(context).notify(document.id.toInt(), notification)
+        NotificationManagerCompat.from(context).notify(notificationId, notification)
     }
 }

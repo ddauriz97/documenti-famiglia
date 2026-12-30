@@ -9,6 +9,7 @@ import app.familydocs.data.Attachment
 import app.familydocs.data.Document
 import app.familydocs.data.Person
 import app.familydocs.data.PhotoStore
+import app.familydocs.data.StoreCard
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -39,6 +40,7 @@ class InvalidBackupException : Exception("File di backup non valido")
  * Formato: "DOCFAM01" + sale (16) + IV (12) + AES-256-GCM(gzip(JSON)).
  * Il file può essere ripristinato anche su un altro telefono.
  * Versione 2 del JSON: aggiunge i dati anagrafici e sanitari, i veicoli, l'archivio e gli allegati.
+ * Versione 5: aggiunge le tessere dei negozi.
  */
 class BackupManager(
     private val context: Context,
@@ -56,13 +58,15 @@ class BackupManager(
         val persons = db.persons().getAll()
         val documents = db.documents().getAll()
         val attachments = db.attachments().getAll()
+        val cards = db.cards().getAll()
 
         val root = JSONObject()
-            .put("version", 4)
+            .put("version", 5)
             .put("createdAt", System.currentTimeMillis())
             .put("persons", JSONArray().apply { persons.forEach { put(it.toJson()) } })
             .put("documents", JSONArray().apply { documents.forEach { put(it.toJson()) } })
             .put("attachments", JSONArray().apply { attachments.forEach { a -> a.toJson()?.let { put(it) } } })
+            .put("cards", JSONArray().apply { cards.forEach { put(it.toJson()) } })
 
         val plain = gzip(root.toString().toByteArray(Charsets.UTF_8))
         val salt = randomBytes(SALT_SIZE)
@@ -114,6 +118,7 @@ class BackupManager(
         val parsedAttachments = root.optJSONArray("attachments")?.objects()?.mapNotNull { obj ->
             obj.optData("data")?.let { Triple(obj.toAttachment(), it, obj.optData("originalData")) }
         }.orEmpty()
+        val cards = root.optJSONArray("cards")?.objects()?.map { it.toStoreCard() }.orEmpty()
 
         val oldFiles = files.allNames()
         val newFiles = mutableListOf<String>()
@@ -133,12 +138,14 @@ class BackupManager(
                 a.copy(file = store(data), original = original?.let { store(it) })
             }
             db.withTransaction {
+                db.cards().deleteAll()
                 db.attachments().deleteAll()
                 db.documents().deleteAll()
                 db.persons().deleteAll()
                 persons.forEach { db.persons().insert(it) }
                 documents.forEach { db.documents().insert(it) }
                 attachments.forEach { db.attachments().insert(it) }
+                cards.forEach { db.cards().insert(it) }
             }
         } catch (e: Exception) {
             newFiles.forEach { files.delete(it) }
@@ -265,6 +272,43 @@ class BackupManager(
         position = optInt("position", 0),
         createdAt = optLong("createdAt", System.currentTimeMillis()),
         crop = optText("crop"),
+    )
+
+    private fun StoreCard.toJson() = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("prepaid", prepaid)
+        .put("code", code)
+        .putOpt("format", format)
+        .putOpt("personId", personId)
+        .put("colorIndex", colorIndex)
+        .putOpt("balance", balance)
+        .putOpt("currency", currency)
+        .putOpt("balanceAt", balanceAt)
+        .put("pin", pin)
+        .putOpt("expiryDate", expiryDate)
+        .put("notes", notes)
+        .put("uses", uses)
+        .putOpt("lastUsedAt", lastUsedAt)
+        .put("createdAt", createdAt)
+
+    private fun JSONObject.toStoreCard() = StoreCard(
+        id = getLong("id"),
+        name = getString("name"),
+        prepaid = optBoolean("prepaid", false),
+        code = getString("code"),
+        format = optText("format"),
+        personId = optNullableLong("personId"),
+        colorIndex = optInt("colorIndex", 0),
+        balance = optNullableLong("balance"),
+        currency = optText("currency"),
+        balanceAt = optNullableLong("balanceAt"),
+        pin = optString("pin", ""),
+        expiryDate = optNullableLong("expiryDate"),
+        notes = optString("notes", ""),
+        uses = optInt("uses", 0),
+        lastUsedAt = optNullableLong("lastUsedAt"),
+        createdAt = optLong("createdAt", System.currentTimeMillis()),
     )
 
     private fun JSONObject.optText(key: String): String? =

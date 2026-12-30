@@ -11,12 +11,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.familydocs.backup.BackupManager
 import app.familydocs.calendar.CalendarSync
+import app.familydocs.cards.ScannedCode
 import app.familydocs.data.ATTACHMENT_PDF
 import app.familydocs.data.AppDatabase
 import app.familydocs.data.Attachment
 import app.familydocs.data.Document
 import app.familydocs.data.Person
 import app.familydocs.data.PhotoStore
+import app.familydocs.data.StoreCard
 import app.familydocs.R
 import app.familydocs.data.extras
 import app.familydocs.data.title
@@ -49,6 +51,9 @@ sealed interface Screen {
     data class PhotoViewer(val photos: List<String>, val start: Int = 0) : Screen
     data class PdfViewer(val file: String, val title: String) : Screen
     data class Share(val preselected: Set<Long>, val focusPerson: Long? = null) : Screen
+    data object Cards : Screen
+    data class CardShow(val cardId: Long) : Screen
+    data class CardEdit(val cardId: Long?) : Screen
 }
 
 class InvalidPdfException : Exception()
@@ -82,6 +87,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val attachments: StateFlow<List<Attachment>?> =
         db.attachments().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val cards: StateFlow<List<StoreCard>?> =
+        db.cards().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     fun navigate(screen: Screen) {
         backStack.add(screen)
     }
@@ -92,6 +100,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun replaceTop(screen: Screen) {
         backStack[backStack.lastIndex] = screen
+    }
+
+    /** Apre le tessere dalla scorciatoia dell'icona, senza far perdere un modulo aperto. */
+    fun openCards() {
+        when (backStack.last()) {
+            Screen.Cards, is Screen.PersonEdit, is Screen.DocumentEdit, is Screen.CardEdit -> Unit
+            else -> navigate(Screen.Cards)
+        }
     }
 
     private fun personName(personId: Long): String =
@@ -206,6 +222,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun discardFiles(names: List<String>) {
         if (names.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) { names.forEach { files.delete(it) } }
+    }
+
+    // ---------- Tessere ----------
+
+    fun saveCard(card: StoreCard, onSaved: (Long) -> Unit) {
+        viewModelScope.launch {
+            val id = if (card.id == 0L) {
+                db.cards().insert(card)
+            } else {
+                db.cards().update(card)
+                card.id
+            }
+            onSaved(id)
+        }
+    }
+
+    fun deleteCard(card: StoreCard) {
+        viewModelScope.launch { db.cards().delete(card) }
+    }
+
+    fun markCardUsed(id: Long) {
+        viewModelScope.launch { db.cards().markUsed(id, System.currentTimeMillis(), 10 * 60_000L) }
+    }
+
+    fun changeCardBalance(id: Long, delta: Long) {
+        viewModelScope.launch { db.cards().changeBalance(id, delta, System.currentTimeMillis()) }
+    }
+
+    /** Cerca il codice di una tessera in una foto della galleria. */
+    suspend fun readCardCode(uri: Uri): ScannedCode? = withContext(Dispatchers.IO) {
+        runCatching { Barcode.readCard(Images.decode(context, uri, 2000)) }.getOrNull()
     }
 
     // ---------- Foto e PDF ----------

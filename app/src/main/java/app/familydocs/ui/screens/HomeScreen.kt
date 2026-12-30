@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FlightTakeoff
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Loyalty
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
@@ -45,6 +47,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.familydocs.R
 import app.familydocs.data.Document
 import app.familydocs.data.Person
+import app.familydocs.data.StoreCard
 import app.familydocs.data.docType
 import app.familydocs.data.isArchived
 import app.familydocs.data.isVehicle
@@ -84,10 +88,11 @@ fun HomeScreen(vm: AppViewModel) {
     val persons by vm.persons.collectAsStateWithLifecycle()
     val allDocuments by vm.documents.collectAsStateWithLifecycle()
     val documents = allDocuments?.filter { !it.isArchived }
+    val allCards by vm.cards.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showAddMenu by remember { mutableStateOf(false) }
 
-    if (!documents.isNullOrEmpty()) NotificationPermissionRequest()
+    if (!documents.isNullOrEmpty() || allCards.orEmpty().any { it.expiryDate != null }) NotificationPermissionRequest()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -136,15 +141,24 @@ fun HomeScreen(vm: AppViewModel) {
                             vm.navigate(Screen.PersonEdit(null, vehicle = true))
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.card_menu)) },
+                        leadingIcon = { Icon(Icons.Outlined.Loyalty, contentDescription = null) },
+                        onClick = {
+                            showAddMenu = false
+                            vm.navigate(Screen.CardEdit(null))
+                        },
+                    )
                 }
             }
         },
     ) { padding ->
         val people = persons
         val docs = documents
+        val cards = allCards
         when {
-            people == null || docs == null -> Unit
-            people.isEmpty() -> Box(
+            people == null || docs == null || cards == null -> Unit
+            people.isEmpty() && cards.isEmpty() -> Box(
                 Modifier
                     .fillMaxSize()
                     .padding(padding),
@@ -155,14 +169,14 @@ fun HomeScreen(vm: AppViewModel) {
                     text = stringResource(R.string.empty_text),
                 )
             }
-            else -> HomeList(vm, people, docs, padding)
+            else -> HomeList(vm, people, docs, cards, padding)
         }
     }
 
 }
 
 @Composable
-private fun HomeList(vm: AppViewModel, people: List<Person>, docs: List<Document>, padding: PaddingValues) {
+private fun HomeList(vm: AppViewModel, people: List<Person>, docs: List<Document>, cards: List<StoreCard>, padding: PaddingValues) {
     val names = people.associate { it.id to it.name }
     val withExpiry: List<Pair<Document, ExpiryInfo>> = docs
         .mapNotNull { doc -> expiryInfo(doc.expiryDate, doc.soonDays())?.let { doc to it } }
@@ -187,6 +201,9 @@ private fun HomeList(vm: AppViewModel, people: List<Person>, docs: List<Document
                 toRenew = expiring.size,
                 next = next?.let { (doc, info) -> Triple(doc, names[doc.personId].orEmpty(), info) },
             )
+        }
+        if (cards.isNotEmpty()) {
+            item(key = "cards") { CardsRow(vm, cards, names) }
         }
         if (expiring.isNotEmpty()) {
             item(key = "title-expiring") { SectionTitle(stringResource(R.string.section_to_renew)) }
@@ -218,6 +235,24 @@ private fun HomeList(vm: AppViewModel, people: List<Person>, docs: List<Document
         }
     }
 }
+
+/** Le tessere più usate, a portata di mano appena si apre l'app. */
+@Composable
+private fun CardsRow(vm: AppViewModel, cards: List<StoreCard>, names: Map<Long, String>) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(stringResource(R.string.cards_title), Modifier.weight(1f))
+            TextButton(onClick = { vm.navigate(Screen.Cards) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.cards_see_all)) }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(cards.take(HOME_CARDS), key = { it.id }) { card ->
+                StoreCardTile(card, names[card.personId].orEmpty(), Modifier.width(158.dp)) { vm.navigate(Screen.CardShow(card.id)) }
+            }
+        }
+    }
+}
+
+private const val HOME_CARDS = 6
 
 /** Riquadro iniziale: stato della famiglia a colpo d'occhio, con un'illustrazione. */
 @Composable

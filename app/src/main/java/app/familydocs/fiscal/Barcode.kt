@@ -8,11 +8,14 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
+import app.familydocs.cards.CardCodes
+import app.familydocs.cards.Luma
+import app.familydocs.cards.ScannedCode
 import app.familydocs.util.Images
 
 /**
- * Lettura del codice fiscale dal codice a barre della tessera sanitaria,
- * fatta interamente sul telefono con ZXing.
+ * Lettura dei codici a barre nelle foto (codice fiscale della tessera sanitaria
+ * e tessere dei negozi), fatta interamente sul telefono con ZXing.
  */
 object Barcode {
     private val hints = mapOf(
@@ -36,6 +39,15 @@ object Barcode {
             }
         }
         return null
+    }
+
+    /** Codice di una tessera in una foto, dritta o girata di lato. */
+    fun readCard(bitmap: Bitmap): ScannedCode? {
+        val image = scaled(bitmap)
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        val luma = Luma(RGBLuminanceSource(image.width, image.height, pixels).matrix, image.width, image.height)
+        return CardCodes.ATTEMPTS.firstNotNullOfOrNull { CardCodes.read(luma, it) }
     }
 
     private fun scaled(bitmap: Bitmap): Bitmap {

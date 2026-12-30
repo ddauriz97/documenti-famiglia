@@ -1,10 +1,12 @@
 package app.familydocs
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -14,9 +16,12 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import app.familydocs.security.AppLock
 import app.familydocs.ui.AppRoot
+import app.familydocs.ui.AppViewModel
 import app.familydocs.ui.theme.DocumentiTheme
 
 class MainActivity : FragmentActivity() {
+
+    private val vm: AppViewModel by viewModels()
 
     private val authenticators: Int
         get() = if (Build.VERSION.SDK_INT >= 30) {
@@ -30,6 +35,7 @@ class MainActivity : FragmentActivity() {
         // Niente screenshot, registrazioni dello schermo o anteprime nelle app recenti.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openShortcut(intent)
         setContent {
             DocumentiTheme {
                 AppRoot(
@@ -38,6 +44,16 @@ class MainActivity : FragmentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openShortcut(intent)
+    }
+
+    /** Scorciatoia "Tessere" dell'icona: lo sblocco si chiede comunque. */
+    private fun openShortcut(intent: Intent?) {
+        if (intent?.action == ACTION_CARDS) vm.openCards()
     }
 
     override fun onStart() {
@@ -76,5 +92,9 @@ class MainActivity : FragmentActivity() {
         )
         AppLock.authInProgress = true
         prompt.authenticate(info)
+    }
+
+    companion object {
+        const val ACTION_CARDS = "app.familydocs.TESSERE"
     }
 }

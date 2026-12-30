@@ -1,7 +1,7 @@
 """Genera values/strings.xml (inglese) e values-it/strings.xml (italiano) dalle tabelle strings_part*.py."""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-import strings_part1, strings_part2, strings_part3  # noqa: F401  (registrano i testi)
+import strings_part1, strings_part2, strings_part3, strings_part4  # noqa: F401  (registrano i testi)
 from strings_part1 import S, P
 
 def esc(t):

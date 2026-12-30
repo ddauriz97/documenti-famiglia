@@ -394,6 +394,7 @@ fun PersonEditScreen(vm: AppViewModel, personId: Long?, vehicleParam: Boolean) {
     val notFound = stringResource(R.string.cf_not_found)
     val readMessage = stringResource(R.string.cf_read, "%s")
     val cameraUri = remember { cameraTempUri(context) }
+    val withCamera = rememberCameraRequest()
     val scanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (!ok) return@rememberLauncherForActivityResult
         scanning = true
@@ -590,8 +591,10 @@ fun PersonEditScreen(vm: AppViewModel, personId: Long?, vehicleParam: Boolean) {
                         }
                     },
                     onScan = {
-                        AppLock.externalActivity = true
-                        scanLauncher.launch(cameraUri)
+                        withCamera {
+                            AppLock.externalActivity = true
+                            scanLauncher.launch(cameraUri)
+                        }
                     },
                 )
             }

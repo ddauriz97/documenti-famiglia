@@ -1,5 +1,10 @@
 package app.familydocs.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -77,6 +83,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -84,6 +91,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import app.familydocs.R
 import app.familydocs.data.DocType
 import app.familydocs.data.Document
@@ -100,6 +108,7 @@ import app.familydocs.util.Dates
 import app.familydocs.util.ExpiryInfo
 import app.familydocs.util.ExpiryStatus
 import app.familydocs.util.expiryInfo
+import app.familydocs.util.findActivity
 import kotlin.math.abs
 
 val AvatarColors = listOf(
@@ -634,6 +643,54 @@ fun EmptyMessage(title: String, text: String, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** Schermo al massimo della luminosità e sempre acceso finché la schermata resta aperta. */
+@Composable
+fun MaxBrightness() {
+    val context = LocalContext.current
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        val window = context.findActivity()?.window
+        val previous = window?.attributes?.screenBrightness
+        window?.let {
+            val params = it.attributes
+            params.screenBrightness = 1f
+            it.attributes = params
+        }
+        view.keepScreenOn = true
+        onDispose {
+            view.keepScreenOn = false
+            window?.let {
+                val params = it.attributes
+                params.screenBrightness = previous ?: -1f
+                it.attributes = params
+            }
+        }
+    }
+}
+
+/**
+ * Esegue un'azione che usa la fotocamera, chiedendo prima il permesso. Serve anche per aprire l'app
+ * fotocamera: da quando l'app dichiara il permesso (per leggere le tessere), Android lo pretende.
+ */
+@Composable
+fun rememberCameraRequest(): (() -> Unit) -> Unit {
+    val context = LocalContext.current
+    val denied = stringResource(R.string.camera_needed)
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) pending?.invoke() else Toast.makeText(context, denied, Toast.LENGTH_LONG).show()
+        pending = null
+    }
+    return { action ->
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            action()
+        } else {
+            pending = action
+            launcher.launch(Manifest.permission.CAMERA)
+        }
     }
 }
 

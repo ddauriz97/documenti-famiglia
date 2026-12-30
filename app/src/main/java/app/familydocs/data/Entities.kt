@@ -132,6 +132,46 @@ data class Attachment(
     val crop: String? = null,
 )
 
+/** Tessera di un negozio: fedeltà, oppure a scalare ([prepaid]) con un saldo. */
+@Entity(
+    tableName = "tessere",
+    foreignKeys = [
+        ForeignKey(
+            entity = Person::class,
+            parentColumns = ["id"],
+            childColumns = ["personId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index("personId")],
+)
+data class StoreCard(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val prepaid: Boolean = false,
+    val code: String,
+    /** Tipo di codice (nome di ZXing, es. EAN_13); null = solo il numero, senza codice da mostrare. */
+    val format: String? = null,
+    /** Intestatario; null = di tutta la famiglia. */
+    val personId: Long? = null,
+    val colorIndex: Int = 0,
+    /** Saldo nell'unità più piccola della valuta (centesimi), aggiornato a mano. */
+    val balance: Long? = null,
+    val currency: String? = null,
+    val balanceAt: Long? = null,
+    val pin: String = "",
+    /** Giorni dall'epoch (LocalDate.toEpochDay). */
+    val expiryDate: Long? = null,
+    val notes: String = "",
+    val uses: Int = 0,
+    val lastUsedAt: Long? = null,
+    val lastNotifiedDay: Long? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+/** Quanti giorni prima della scadenza avvisare per una tessera. */
+const val CARD_REMINDER_DAYS = 30
+
 const val ATTACHMENT_PHOTO = "FOTO"
 const val ATTACHMENT_PDF = "PDF"
 

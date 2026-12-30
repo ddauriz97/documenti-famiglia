@@ -7,6 +7,15 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
+    <!-- Per leggere il codice a barre delle tessere. Le immagini non vengono salvate. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+
     <!-- L'app non deve mai poter accedere a internet, nemmeno tramite librerie. -->
     <uses-permission
         android:name="android.permission.INTERNET"
