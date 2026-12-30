@@ -27,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -43,13 +42,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.familydocs.R
 import app.familydocs.ui.AppViewModel
-import app.familydocs.util.findActivity
 
 /**
  * Modalità "mostra": foto a tutto schermo con luminosità al massimo.
@@ -59,29 +55,10 @@ import app.familydocs.util.findActivity
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PhotoViewerScreen(vm: AppViewModel, photos: List<String>, start: Int) {
-    val context = LocalContext.current
-    val view = LocalView.current
     val pagerState = rememberPagerState(initialPage = start.coerceIn(0, (photos.size - 1).coerceAtLeast(0))) { photos.size }
     val zoomed = remember { mutableStateMapOf<Int, Boolean>() }
 
-    DisposableEffect(Unit) {
-        val window = context.findActivity()?.window
-        val previous = window?.attributes?.screenBrightness
-        window?.let {
-            val params = it.attributes
-            params.screenBrightness = 1f
-            it.attributes = params
-        }
-        view.keepScreenOn = true
-        onDispose {
-            view.keepScreenOn = false
-            window?.let {
-                val params = it.attributes
-                params.screenBrightness = previous ?: -1f
-                it.attributes = params
-            }
-        }
-    }
+    MaxBrightness()
 
     Box(
         Modifier

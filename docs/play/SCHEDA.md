@@ -19,7 +19,7 @@ Documenti di famiglia
 Carte d'identità, patenti e tessere di tutta la famiglia. Cifrate e offline.
 ```
 
-**Descrizione completa** (1974/4000)
+**Descrizione completa** (2173/4000)
 
 ```
 Tutti i documenti della tua famiglia in un posto solo: carta d'identità, passaporto, patente, tessera sanitaria, permesso di soggiorno, libretto e assicurazione dell'auto. Sempre con te, anche senza connessione.
@@ -37,6 +37,10 @@ SEMPRE IN ORDINE
 • Codice fiscale calcolato in automatico e sempre modificabile, con codice a barre.
 • Dati sanitari e contatti di emergenza per ogni persona.
 • Sezione veicoli: libretto, assicurazione, bollo, revisione e tagliando.
+
+LE TESSERE SEMPRE CON TE
+• Scansiona il codice a barre di tessere fedeltà e carte a scalare, e alla cassa mostra il telefono.
+• Le più usate in cima, il saldo delle carte a scalare sotto controllo.
 
 CONDIVIDI SOLO QUELLO CHE SERVE
 • Scegli i documenti di una o più persone e inviali in un unico PDF o come immagini.
@@ -71,7 +75,7 @@ Family Docs: ID wallet
 IDs, passports, licences and health cards for your family. Encrypted, offline.
 ```
 
-**Full description** (1789/4000)
+**Full description** (1975/4000)
 
 ```
 All your family's documents in one place: ID cards, passports, driving licences, health cards, residence permits, vehicle registration and insurance. Always with you, even without a connection.
@@ -88,6 +92,10 @@ ALWAYS UP TO DATE
 • Reminders before documents expire, also in your calendar.
 • Health details and emergency contacts for every person.
 • Vehicles: registration, insurance, road tax, inspection and service.
+
+YOUR STORE CARDS TOO
+• Scan the barcode of loyalty and prepaid cards, then show your phone at the checkout.
+• The ones you use most come first, and prepaid balances stay under control.
 
 SHARE ONLY WHAT'S NEEDED
 • Pick documents from one or more people and send them as a single PDF or as images.

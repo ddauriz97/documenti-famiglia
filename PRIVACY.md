@@ -1,6 +1,6 @@
 # Informativa sulla privacy · Privacy policy
 
-**Documenti di famiglia / Family Docs** — ultimo aggiornamento / last updated: 12 dicembre 2026 / December 12, 2026
+**Documenti di famiglia / Family Docs** — ultimo aggiornamento / last updated: 30 dicembre 2026 / December 30, 2026
 
 [Italiano](#italiano) · [English](#english)
 
@@ -14,7 +14,7 @@ Documenti di famiglia è un'app open source (licenza GPLv3) sviluppata da un sin
 L'app **non raccoglie, non invia e non condivide alcun dato**. Non ha il permesso di accedere a internet, quindi tecnicamente non può trasmettere nulla. Lo sviluppatore non riceve nessuna informazione su di te né sull'uso dell'app.
 
 ### Dati salvati sul telefono
-Le informazioni che inserisci (persone, veicoli, documenti, numeri, date, dati sanitari, foto e PDF) restano **solo sul tuo telefono**:
+Le informazioni che inserisci (persone, veicoli, documenti, numeri, date, dati sanitari, tessere dei negozi con i relativi saldi, foto e PDF) restano **solo sul tuo telefono**:
 - il database è cifrato con SQLCipher (AES-256);
 - foto e PDF sono cifrati con AES-GCM;
 - la chiave di cifratura è custodita nell'Android Keystore del telefono;
@@ -28,7 +28,8 @@ L'app non contiene pubblicità, strumenti di analisi, tracciamento, segnalazione
 ### Permessi
 - **Notifiche**: per avvisarti delle scadenze dei documenti.
 - **Calendario** (facoltativo): solo se scegli di aggiungere le scadenze al calendario. L'app scrive gli eventi nel calendario che scegli tu. Se quel calendario è sincronizzato con un servizio online (per esempio Google Calendar), sarà quel servizio, secondo le sue regole, a sincronizzare gli eventi: l'app non vi accede direttamente.
-- **Fotocamera e galleria**: le foto vengono scattate tramite l'app fotocamera del telefono o scelte dalla galleria. L'app riceve solo le immagini che scegli.
+- **Fotocamera**: per leggere il codice a barre delle tessere. Le immagini vengono analizzate sul telefono mentre inquadri e non vengono salvate. Le foto dei documenti si scattano con l'app fotocamera del telefono: anche per aprirla Android chiede questo permesso. Se lo neghi, puoi scegliere le foto dalla galleria e scrivere a mano il numero delle tessere.
+- **Galleria**: l'app riceve solo le immagini che scegli.
 - **Biometria / blocco schermo**: per sbloccare l'app. L'impronta o il volto non vengono mai letti dall'app: la verifica la fa Android.
 
 ### Backup e condivisione
@@ -51,7 +52,7 @@ Family Docs is an open-source app (GPLv3 licence) made by an individual develope
 The app **does not collect, send or share any data**. It does not have permission to access the internet, so it technically cannot transmit anything. The developer receives no information about you or about how you use the app.
 
 ### Data stored on your phone
-The information you enter (people, vehicles, documents, numbers, dates, health details, photos and PDFs) stays **only on your phone**:
+The information you enter (people, vehicles, documents, numbers, dates, health details, store cards and their balances, photos and PDFs) stays **only on your phone**:
 - the database is encrypted with SQLCipher (AES-256);
 - photos and PDFs are encrypted with AES-GCM;
 - the encryption key is kept in the phone's Android Keystore;
@@ -65,7 +66,8 @@ The app contains no ads, analytics, tracking, automatic crash reporting or third
 ### Permissions
 - **Notifications**: to remind you of expiry dates.
 - **Calendar** (optional): only if you choose to add expiry dates to your calendar. The app writes events to the calendar you pick. If that calendar syncs with an online service (for example Google Calendar), that service syncs the events under its own terms: the app does not access it directly.
-- **Camera and gallery**: photos are taken through the phone's camera app or picked from the gallery. The app only receives the images you choose.
+- **Camera**: to read the barcode of your store cards. Images are analysed on the phone while you point the camera and are not saved. Document photos are taken with the phone's camera app: Android asks for this permission to open it too. If you deny it, you can pick photos from the gallery and type card numbers by hand.
+- **Gallery**: the app only receives the images you choose.
 - **Biometrics / screen lock**: to unlock the app. Your fingerprint or face is never read by the app: Android does the check.
 
 ### Backups and sharing

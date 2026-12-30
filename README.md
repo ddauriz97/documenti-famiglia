@@ -61,6 +61,13 @@ and documents shown are fictional.</sub>
 - Full-screen "show" mode at maximum brightness: swipe between front, back and pages
 - One tap copies any number or date, handy when you're filling in a form online
 
+**Your store cards**
+- Point the camera at the barcode of a loyalty or prepaid card and the app saves it: at the checkout you show
+  your phone, with a sharp code at maximum brightness
+- The cards you use most are at the top of the home screen, and a long press on the app icon opens them directly
+- Colour and icon suggested from the store name, and a warning if you already have the card
+- Prepaid cards with balance, PIN and expiry date: enter what you spent and the balance updates
+
 **Never miss an expiry date**
 - A "to renew" list and notifications on your phone, with the advance notice you choose
 - Optional events in your calendar (e.g. Google Calendar), updated automatically
@@ -82,6 +89,8 @@ Light, dark or automatic theme · English and Italian.
 
 - **No internet permission.** The app's manifest doesn't request `INTERNET`, so Android doesn't let it
   open network connections. In *Settings → Apps → Family Docs → Permissions* you won't find any network access.
+- **Camera only for reading and taking photos.** It's used for card barcodes, read on the phone without saving
+  any image, and to open the camera app when you photograph a document.
 - **Encrypted storage.** The database uses SQLCipher (AES-256), and photos and attachments use AES-256-GCM,
   with the key in the Android Keystore.
 - **Locked app.** You unlock it with your fingerprint, face or phone PIN, and it locks again after 30 seconds

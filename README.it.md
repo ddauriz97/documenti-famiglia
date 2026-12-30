@@ -62,6 +62,13 @@ fedeli delle sue schermate, fatte con gli stessi colori, carattere, icone e test
 - Modalità "mostra" a tutto schermo con luminosità al massimo, in cui scorri tra fronte, retro e pagine
 - Un tocco copia numeri e date, comodo quando compili un modulo online
 
+**Le tessere dei negozi**
+- Inquadri il codice a barre di una tessera fedeltà o di una carta a scalare e l'app la salva: alla cassa
+  mostri il telefono, con il codice nitido e la luminosità al massimo
+- Le tessere più usate stanno in cima alla schermata iniziale, e tenendo premuta l'icona dell'app si aprono subito
+- Colore e icona proposti dal nome del negozio, avviso se la tessera c'è già
+- Carte a scalare con saldo, PIN e scadenza: scrivi quanto hai speso e il saldo si aggiorna
+
 **Nessuna scadenza dimenticata**
 - L'elenco "da rinnovare" e notifiche sul telefono, con l'anticipo che scegli tu
 - Eventi nel calendario se vuoi (per esempio Google Calendar), aggiornati da soli
@@ -83,6 +90,8 @@ Tema chiaro, scuro o automatico · italiano e inglese.
 
 - **Nessun permesso internet.** Il manifest dell'app non chiede `INTERNET`, quindi Android non le permette
   di aprire connessioni di rete. In *Impostazioni → App → Documenti → Autorizzazioni* non trovi nessun accesso alla rete.
+- **Fotocamera solo per leggere e fotografare.** Serve per il codice delle tessere, letto sul telefono senza
+  salvare immagini, e per aprire l'app fotocamera quando fotografi un documento.
 - **Dati cifrati.** Il database usa SQLCipher (AES-256), foto e allegati usano AES-256-GCM, con la chiave
   nel Keystore di Android.
 - **App bloccata.** La sblocchi con impronta, volto o PIN del telefono, e si richiude dopo 30 secondi in

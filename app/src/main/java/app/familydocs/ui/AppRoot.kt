@@ -17,6 +17,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.familydocs.security.AppLock
+import app.familydocs.ui.screens.CardEditScreen
+import app.familydocs.ui.screens.CardShowScreen
+import app.familydocs.ui.screens.CardsScreen
 import app.familydocs.ui.screens.DocumentDetailScreen
 import app.familydocs.ui.screens.DocumentEditScreen
 import app.familydocs.ui.screens.HomeScreen
@@ -58,6 +61,9 @@ fun AppRoot(
                         is Screen.PersonEdit -> PersonEditScreen(vm, screen.personId, screen.vehicle)
                         is Screen.DocumentDetail -> DocumentDetailScreen(vm, screen.documentId)
                         is Screen.DocumentEdit -> DocumentEditScreen(vm, screen.documentId, screen.personId, screen.renewOf)
+                        Screen.Cards -> CardsScreen(vm)
+                        is Screen.CardShow -> CardShowScreen(vm, screen.cardId)
+                        is Screen.CardEdit -> CardEditScreen(vm, screen.cardId)
                         Screen.Settings -> SettingsScreen(vm)
                         is Screen.PhotoViewer -> PhotoViewerScreen(vm, screen.photos, screen.start)
                         Screen.Travel -> TravelScreen(vm)

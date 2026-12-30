@@ -7,6 +7,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.familydocs.data.AppDatabase
+import app.familydocs.data.CARD_REMINDER_DAYS
+import app.familydocs.data.title
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
@@ -24,17 +26,29 @@ class ExpiryWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         for (doc in db.documents().getAll()) {
             if (doc.archivedAt != null) continue
-            val expiry = doc.expiryDate ?: continue
-            if (doc.reminderDays <= 0) continue
-            val daysLeft = expiry - today
-            if (daysLeft > doc.reminderDays || daysLeft < -30) continue
-            val last = doc.lastNotifiedDay
-            if (last != null && today - last < 7) continue
-
-            Notifications.showExpiry(applicationContext, doc, names[doc.personId].orEmpty(), daysLeft)
+            val daysLeft = daysLeftIfDue(doc.expiryDate, doc.reminderDays, doc.lastNotifiedDay, today) ?: continue
+            Notifications.showExpiry(
+                applicationContext, doc.id.toInt(), doc.title(applicationContext), names[doc.personId].orEmpty(), card = false, daysLeft,
+            )
             db.documents().setNotified(doc.id, today)
         }
+        for (card in db.cards().getAll()) {
+            val daysLeft = daysLeftIfDue(card.expiryDate, CARD_REMINDER_DAYS, card.lastNotifiedDay, today) ?: continue
+            // Numeri negativi, per non sostituire la notifica di un documento con lo stesso id.
+            Notifications.showExpiry(
+                applicationContext, -card.id.toInt(), card.name, card.personId?.let { names[it] }.orEmpty(), card = true, daysLeft,
+            )
+            db.cards().setNotified(card.id, today)
+        }
         return Result.success()
+    }
+
+    /** Giorni alla scadenza se oggi va mandato un avviso, altrimenti null. */
+    private fun daysLeftIfDue(expiry: Long?, reminderDays: Int, lastNotified: Long?, today: Long): Long? {
+        if (expiry == null || reminderDays <= 0) return null
+        val daysLeft = expiry - today
+        if (daysLeft > reminderDays || daysLeft < -30) return null
+        return daysLeft.takeIf { lastNotified == null || today - lastNotified >= 7 }
     }
 
     companion object {

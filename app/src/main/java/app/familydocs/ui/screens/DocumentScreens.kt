@@ -575,6 +575,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
         }
     }
 
+    val withCamera = rememberCameraRequest()
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) enqueue(listOf(target to cameraUri))
     }
@@ -603,9 +604,11 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     }
 
     fun openCamera(slot: Int) {
-        target = slot
-        AppLock.externalActivity = true
-        takePicture.launch(cameraUri)
+        withCamera {
+            target = slot
+            AppLock.externalActivity = true
+            takePicture.launch(cameraUri)
+        }
     }
 
     fun openGallery(slot: Int) {
