@@ -76,7 +76,9 @@ object Mrz {
         // La prima riga dice che documento è; se è illeggibile basta la seconda, lunga come quella del passaporto.
         val head = (0..MAX_SHIFT).map { first.drop(it) }.firstOrNull {
             val issuer = letters(it.drop(2).take(3))
-            it.length >= 34 && it.first() in "PVIAC" && (country(issuer) != null || issuer == letters(second.substring(10, 13)))
+            it.length >= 34 && it.first() in "PVIAC" &&
+                // Sui visti il Paese che rilascia può essere un'organizzazione, diverso dalla cittadinanza.
+                (country(issuer) != null || issuer == letters(second.substring(10, 13)) || it.startsWith("V<"))
         }
         val kind = when (head?.first()) {
             'P' -> MrzKind.PASSPORT
@@ -109,11 +111,13 @@ object Mrz {
         } else {
             null
         }
+        // Un carattere di troppo: il bordo della tessera, letto come una "I".
+        val holder = if (third.length == 31 && third.first() in "I1LJ") third.drop(1) else third
         return build(
             kind = MrzKind.CARD,
             issuer = issuer,
             // Più corta di così è stata letta a metà: meglio nessun nome che mezzo nome.
-            names = if (third.length >= 28) third.dropWhile { it == '<' } else "",
+            names = if (holder.length >= 28) holder.dropWhile { it == '<' } else "",
             number = short ?: long,
             birth = second.substring(0, 7),
             sex = second[7],

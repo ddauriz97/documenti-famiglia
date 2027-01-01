@@ -48,6 +48,10 @@ class MrzTest {
         assertEquals("Eriksson", c.lastName)
         assertEquals(day(2012, 4, 15), c.expiryDate)
 
+        val visa = parse("V<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<", "L8988901C4XXX4009078F9612109<<<<<<<<")!!
+        assertEquals(MrzKind.VISA, visa.kind)
+        assertEquals("L8988901C", visa.number)
+
         val old = parse("I<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<", "D231458907UTO7408122F1204159<<<<<<<6")!!
         assertEquals(MrzKind.CARD, old.kind)
         assertEquals("D23145890", old.number)
@@ -91,6 +95,7 @@ class MrzTest {
     fun strayMarkAtTheStart() {
         assertEquals("YA1234567", parse("1" + passport[0], "<" + passport[1])!!.number)
         assertEquals("CA12345AB", parse("<" + card[0], card[1], card[2])!!.number)
+        assertEquals("De Luca", parse(card[0], card[1], "I" + card[2])!!.lastName)
     }
 
     @Test
