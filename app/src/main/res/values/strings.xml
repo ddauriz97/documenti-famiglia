@@ -159,6 +159,15 @@
     <string name="cf_found_title">Tax code found</string>
     <string name="cf_found_text">From the barcode I read %1$s. Save it to %2$s\'s profile?</string>
     <string name="cf_found_current">Currently: %1$s</string>
+    <string name="mrz_read">Read the details from the photo</string>
+    <string name="mrz_found_title">Details read from the document</string>
+    <string name="mrz_holder">Holder</string>
+    <string name="mrz_unclear">Not clear: check it on the document</string>
+    <string name="mrz_other_person">Name or date of birth don\'t match %1$s\'s profile: check it\'s the right document.</string>
+    <string name="mrz_check">The photo was read on the phone. Compare the details with the document before saving.</string>
+    <string name="mrz_fill">Fill in</string>
+    <string name="mrz_not_found">I can\'t find the lines with the \"&lt;&lt;&lt;\" symbols. They\'re on the back of electronic ID cards and under the passport photo: frame them up close, in good light.</string>
+    <string name="mrz_already_ok">The details are already correct</string>
     <string name="add_page_camera">Camera</string>
     <string name="add_page_gallery">Gallery</string>
     <string name="add_pdf">PDF</string>

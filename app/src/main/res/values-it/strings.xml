@@ -159,6 +159,15 @@
     <string name="cf_found_title">Codice fiscale trovato</string>
     <string name="cf_found_text">Dal codice a barre ho letto %1$s. Vuoi salvarlo nella scheda di %2$s?</string>
     <string name="cf_found_current">Ora c\'è: %1$s</string>
+    <string name="mrz_read">Leggi i dati dalla foto</string>
+    <string name="mrz_found_title">Dati letti dal documento</string>
+    <string name="mrz_holder">Intestatario</string>
+    <string name="mrz_unclear">Non si legge bene: controlla sul documento</string>
+    <string name="mrz_other_person">Nome o data di nascita non corrispondono alla scheda di %1$s: controlla che sia il documento giusto.</string>
+    <string name="mrz_check">La foto è stata letta sul telefono. Confronta i dati con il documento prima di salvare.</string>
+    <string name="mrz_fill">Inserisci</string>
+    <string name="mrz_not_found">Non trovo le righe con i simboli \"&lt;&lt;&lt;\". Sono sul retro della carta d\'identità elettronica e sotto la foto del passaporto: inquadrale da vicino, con buona luce.</string>
+    <string name="mrz_already_ok">I dati sono già corretti</string>
     <string name="add_page_camera">Fotocamera</string>
     <string name="add_page_gallery">Galleria</string>
     <string name="add_pdf">PDF</string>

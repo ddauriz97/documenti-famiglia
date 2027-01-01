@@ -24,6 +24,9 @@ import app.familydocs.data.extras
 import app.familydocs.data.title
 import app.familydocs.ids.NationalNames
 import app.familydocs.fiscal.Barcode
+import app.familydocs.mrz.MrzData
+import app.familydocs.mrz.MrzNet
+import app.familydocs.mrz.MrzReader
 import app.familydocs.share.ShareEntry
 import app.familydocs.share.ShareImage
 import app.familydocs.share.Sharing
@@ -326,6 +329,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun readFiscalCodeFromPhoto(name: String): String? = withContext(Dispatchers.IO) {
         files.load(name)?.let { Images.toBitmap(it) }?.let { runCatching { Barcode.readFiscalCode(it) }.getOrNull() }
+    }
+
+    private val mrzReader by lazy { MrzReader(MrzNet(context.assets.open("mrz.bin"))) }
+
+    /** Legge le righe "<<<" di un documento: prima nella foto ritagliata, poi in quella intera. */
+    suspend fun readMrz(photo: String, original: String?): MrzData? = withContext(Dispatchers.Default) {
+        listOfNotNull(photo, original).firstNotNullOfOrNull { name ->
+            runCatching {
+                files.load(name)?.let { Images.toBitmap(it) }?.let { mrzReader.read(Barcode.luma(it)) }
+            }.getOrNull()
+        }
+    }
+
+    /** Aggiunge alla scheda nascita e sesso letti da un documento, solo dove mancano. */
+    fun completePerson(personId: Long, birthDate: Long?, sex: String?) {
+        viewModelScope.launch {
+            db.persons().get(personId)?.let {
+                db.persons().update(it.copy(birthDate = it.birthDate ?: birthDate, sex = it.sex ?: sex))
+            }
+        }
     }
 
     // ---------- Condivisione ----------

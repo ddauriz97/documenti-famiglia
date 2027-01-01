@@ -57,6 +57,8 @@ and documents shown are fictional.</sub>
 **For every document**
 - The issuing country with its national name (Personalausweis, Carte nationale d'identité,
   Cartão de Cidadão, Aadhaar card…) and the useful extra fields (CAN, licence categories, EHIC number…)
+- **Details read from the photo** of passports and electronic ID cards (the lines with the `<<<` symbols):
+  number, expiry, country and date of birth, which you confirm before they're filled in. All on the phone
 - Front and back photos with corner cropping and perspective correction, extra pages and PDF attachments
 - Full-screen "show" mode at maximum brightness: swipe between front, back and pages
 - One tap copies any number or date, handy when you're filling in a form online
@@ -130,6 +132,8 @@ use Android Studio, or run `gradle assembleDebug` with JDK 17 and Gradle 8.11.
 - Kotlin, Jetpack Compose, Material 3
 - Room + SQLCipher, AndroidX Biometric, WorkManager
 - ZXing (barcode), all on the phone
+- A small network of its own for the `<<<` lines on documents (`app/src/main/assets/mrz.bin`), trained only
+  on made-up lines: see `tools/mrz` to rebuild it
 
 ## Translations
 
@@ -145,6 +149,8 @@ See [PRIVACY.md](PRIVACY.md).
 - Places of birth (`app/src/main/assets/luoghi.tsv`): from
   [python-codicefiscale](https://github.com/fabiocaccamo/python-codicefiscale) (MIT), based on ANPR and ISTAT data
 - Personal-number algorithms checked against [python-stdnum](https://arthurdejong.org/python-stdnum/)
+- OCR-B font used to train the document reader (`tools/mrz/OCRB7.ttf`): by Matthew Skala and Norbert
+  Schwarz, public domain
 - Font: [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), SIL Open Font License
   (`OFL-PlusJakartaSans.txt`)
 - Icons: [Material Design Icons](https://github.com/google/material-design-icons), Apache 2.0

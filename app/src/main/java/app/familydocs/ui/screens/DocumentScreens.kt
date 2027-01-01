@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EventAvailable
@@ -89,12 +90,16 @@ import app.familydocs.data.DocType
 import app.familydocs.data.Document
 import app.familydocs.data.Entry
 import app.familydocs.data.EntryJson
+import app.familydocs.data.Person
 import app.familydocs.data.docType
 import app.familydocs.data.extras
 import app.familydocs.data.isArchived
 import app.familydocs.data.isVehicle
 import app.familydocs.ids.Countries
 import app.familydocs.ids.NationalNames
+import app.familydocs.mrz.Mrz
+import app.familydocs.mrz.MrzData
+import app.familydocs.mrz.MrzKind
 import app.familydocs.security.AppLock
 import app.familydocs.settings.AppSettings
 import app.familydocs.ui.AppViewModel
@@ -473,6 +478,7 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var foundFiscalCode by remember { mutableStateOf<String?>(null) }
+    var foundMrz by remember { mutableStateOf<MrzData?>(null) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -482,12 +488,30 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
     val pdfTooBig = stringResource(R.string.pdf_too_big)
     val cfNotFound = stringResource(R.string.cf_not_found)
     val cfAlreadyOk = stringResource(R.string.cf_already_ok)
+    val mrzNotFound = stringResource(R.string.mrz_not_found)
+    val mrzAlreadyOk = stringResource(R.string.mrz_already_ok)
 
     fun checkBarcode(photo: String) {
         if (type != DocType.TESSERA_SANITARIA || person == null || person.isVehicle) return
         scope.launch {
             val code = vm.readFiscalCodeFromPhoto(photo)
             if (code != null && code != person.fiscalCode) foundFiscalCode = code
+        }
+    }
+
+    /** True se dalle righe lette c'è qualcosa da inserire nel documento o nella scheda. */
+    fun brings(data: MrzData): Boolean =
+        (data.number != null && data.number != number.trim()) ||
+            (data.expiryDate != null && data.expiryDate != expiryDate) ||
+            (data.country != null && data.country != country) ||
+            data.docType(type) != type ||
+            (person != null && data.fitsProfile(person) && data.completes(person))
+
+    fun checkMrz(photo: String, original: String?) {
+        if (!type.hasMrz || vehicle) return
+        scope.launch {
+            val data = vm.readMrz(photo, original)
+            if (data != null && brings(data)) foundMrz = data
         }
     }
 
@@ -515,7 +539,10 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
                 drafts += AttachmentDraft(0, ATTACHMENT_PHOTO, photo, context.getString(R.string.page_n, n), original, crop)
             }
         }
-        if (job.slot != SLOT_EXTRA && job.draft == null) checkBarcode(photo)
+        if (job.slot != SLOT_EXTRA && job.draft == null) {
+            checkBarcode(photo)
+            checkMrz(photo, original)
+        }
     }
 
     /** Apre il ritaglio della prossima foto in coda, se c'è. */
@@ -894,6 +921,26 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
                     Text(stringResource(R.string.read_cf_barcode), modifier = Modifier.padding(start = 8.dp))
                 }
             }
+            if (type.hasMrz && !vehicle && (front != null || back != null)) {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            val data = back?.let { vm.readMrz(it, backOriginal) } ?: front?.let { vm.readMrz(it, frontOriginal) }
+                            busy = false
+                            when {
+                                data == null -> Toast.makeText(context, mrzNotFound, Toast.LENGTH_LONG).show()
+                                !brings(data) -> Toast.makeText(context, mrzAlreadyOk, Toast.LENGTH_SHORT).show()
+                                else -> foundMrz = data
+                            }
+                        }
+                    },
+                ) {
+                    Icon(Icons.Outlined.DocumentScanner, contentDescription = null)
+                    Text(stringResource(R.string.mrz_read), modifier = Modifier.padding(start = 8.dp))
+                }
+            }
 
             SectionTitle(stringResource(R.string.other_pages))
             if (drafts.isNotEmpty()) {
@@ -949,6 +996,121 @@ fun DocumentEditScreen(vm: AppViewModel, documentId: Long?, personId: Long, rene
             },
             dismissButton = { TextButton(onClick = { foundFiscalCode = null }) { Text(stringResource(R.string.no)) } },
         )
+    }
+
+    foundMrz?.let { data ->
+        MrzDialog(
+            data = data,
+            type = type,
+            number = number.trim(),
+            expiryDate = expiryDate,
+            person = person,
+            onDismiss = { foundMrz = null },
+            onConfirm = {
+                foundMrz = null
+                val newType = data.docType(type)
+                if (newType != type) {
+                    type = newType
+                    if (!reminderTouched) reminderDays = newType.defaultReminder
+                }
+                data.number?.let { number = it }
+                data.expiryDate?.let { expiryDate = it }
+                data.country?.let { country = it }
+                if (person != null && data.fitsProfile(person) && data.completes(person)) {
+                    vm.completePerson(person.id, data.birthDate, data.sex)
+                }
+            },
+        )
+    }
+}
+
+/** Documenti che possono avere le righe "<<<". */
+private val DocType.hasMrz: Boolean
+    get() = this in setOf(DocType.CARTA_IDENTITA, DocType.PASSAPORTO, DocType.PERMESSO_SOGGIORNO, DocType.VISTO)
+
+/** Il tipo di documento secondo le righe lette: una tessera può essere una carta d'identità o un permesso. */
+private fun MrzData.docType(current: DocType): DocType = when (kind) {
+    MrzKind.PASSPORT -> DocType.PASSAPORTO
+    MrzKind.VISA -> DocType.VISTO
+    MrzKind.CARD -> if (current == DocType.PERMESSO_SOGGIORNO) current else DocType.CARTA_IDENTITA
+}
+
+/** Nome e nascita non smentiscono la scheda: il documento è di questa persona. */
+private fun MrzData.fitsProfile(person: Person): Boolean =
+    Mrz.sameName(this, person.name) && (birthDate == null || person.birthDate == null || birthDate == person.birthDate)
+
+private fun MrzData.completes(person: Person): Boolean =
+    (birthDate != null && person.birthDate == null) || (sex != null && person.sex == null)
+
+/** Mostra i dati letti dal documento prima di inserirli. */
+@Composable
+private fun MrzDialog(
+    data: MrzData,
+    type: DocType,
+    number: String,
+    expiryDate: Long?,
+    person: Person?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val fits = person == null || data.fitsProfile(person)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.mrz_found_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val newType = data.docType(type)
+                MrzRow(stringResource(R.string.doc_type), stringResource(newType.label), stringResource(type.label).takeIf { newType != type })
+                "${data.firstName} ${data.lastName}".trim().takeIf { it.isNotEmpty() }?.let {
+                    MrzRow(stringResource(R.string.mrz_holder), it)
+                }
+                data.birthDate?.let { birth ->
+                    MrzRow(
+                        stringResource(R.string.birth_date), Dates.format(birth),
+                        person?.birthDate?.takeIf { it != birth }?.let(Dates::format),
+                    )
+                }
+                MrzRow(
+                    stringResource(type.numberLabel), data.number ?: stringResource(R.string.mrz_unclear),
+                    number.takeIf { data.number != null && it.isNotEmpty() && it != data.number },
+                )
+                MrzRow(
+                    stringResource(type.expiryLabel), data.expiryDate?.let(Dates::format) ?: stringResource(R.string.mrz_unclear),
+                    expiryDate?.takeIf { data.expiryDate != null && it != data.expiryDate }?.let(Dates::format),
+                )
+                data.country?.let { MrzRow(stringResource(R.string.issuing_country), Countries.label(it)) }
+                if (!fits) {
+                    Text(
+                        stringResource(R.string.mrz_other_person, person?.name.orEmpty()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Text(
+                    stringResource(R.string.mrz_check),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.mrz_fill)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.no)) } },
+    )
+}
+
+/** Un dato letto; se ne sostituisce uno già scritto, lo mostra sotto. */
+@Composable
+private fun MrzRow(label: String, value: String, replaces: String? = null) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+        if (replaces != null) {
+            Text(
+                stringResource(R.string.cf_found_current, replaces),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 

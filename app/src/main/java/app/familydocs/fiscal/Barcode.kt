@@ -43,11 +43,16 @@ object Barcode {
 
     /** Codice di una tessera in una foto, dritta o girata di lato. */
     fun readCard(bitmap: Bitmap): ScannedCode? {
+        val luma = luma(bitmap)
+        return CardCodes.ATTEMPTS.firstNotNullOfOrNull { CardCodes.read(luma, it) }
+    }
+
+    /** L'immagine in bianco e nero, al massimo di 2000 pixel. */
+    fun luma(bitmap: Bitmap): Luma {
         val image = scaled(bitmap)
         val pixels = IntArray(image.width * image.height)
         image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-        val luma = Luma(RGBLuminanceSource(image.width, image.height, pixels).matrix, image.width, image.height)
-        return CardCodes.ATTEMPTS.firstNotNullOfOrNull { CardCodes.read(luma, it) }
+        return Luma(RGBLuminanceSource(image.width, image.height, pixels).matrix, image.width, image.height)
     }
 
     private fun scaled(bitmap: Bitmap): Bitmap {

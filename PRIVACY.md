@@ -1,6 +1,6 @@
 # Informativa sulla privacy · Privacy policy
 
-**Documenti di famiglia / Family Docs** — ultimo aggiornamento / last updated: 30 dicembre 2026 / December 30, 2026
+**Documenti di famiglia / Family Docs** — ultimo aggiornamento / last updated: 1 gennaio 2027 / January 1, 2027
 
 [Italiano](#italiano) · [English](#english)
 
@@ -31,6 +31,8 @@ L'app non contiene pubblicità, strumenti di analisi, tracciamento, segnalazione
 - **Fotocamera**: per leggere il codice a barre delle tessere. Le immagini vengono analizzate sul telefono mentre inquadri e non vengono salvate. Le foto dei documenti si scattano con l'app fotocamera del telefono: anche per aprirla Android chiede questo permesso. Se lo neghi, puoi scegliere le foto dalla galleria e scrivere a mano il numero delle tessere.
 - **Galleria**: l'app riceve solo le immagini che scegli.
 - **Biometria / blocco schermo**: per sbloccare l'app. L'impronta o il volto non vengono mai letti dall'app: la verifica la fa Android.
+
+Dalle foto di carte d'identità, passaporti, permessi di soggiorno e visti l'app prova a leggere le righe con i simboli `<<<`. La lettura avviene tutta sul telefono e i dati vengono inseriti solo se li confermi.
 
 ### Backup e condivisione
 - I **backup** vengono creati solo quando lo chiedi tu (o con il backup automatico, se lo attivi) nella cartella che scegli. Sono cifrati con la password che imposti.
@@ -69,6 +71,8 @@ The app contains no ads, analytics, tracking, automatic crash reporting or third
 - **Camera**: to read the barcode of your store cards. Images are analysed on the phone while you point the camera and are not saved. Document photos are taken with the phone's camera app: Android asks for this permission to open it too. If you deny it, you can pick photos from the gallery and type card numbers by hand.
 - **Gallery**: the app only receives the images you choose.
 - **Biometrics / screen lock**: to unlock the app. Your fingerprint or face is never read by the app: Android does the check.
+
+From photos of ID cards, passports, residence permits and visas, the app tries to read the lines with the `<<<` symbols. This happens entirely on the phone, and the details are filled in only if you confirm them.
 
 ### Backups and sharing
 - **Backups** are created only when you ask (or by the automatic backup, if you turn it on) in the folder you choose. They are encrypted with the password you set.

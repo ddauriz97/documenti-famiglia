@@ -58,6 +58,8 @@ fedeli delle sue schermate, fatte con gli stessi colori, carattere, icone e test
 **Per ogni documento**
 - Il Paese di rilascio con il nome nazionale (Carta d'identità elettronica, Personalausweis, DNI…)
   e i campi utili (comune di rilascio, categorie della patente, numero TEAM…)
+- **Dati letti dalla foto** di passaporti e carte elettroniche (le righe con i simboli `<<<`): numero,
+  scadenza, Paese e data di nascita, che confermi prima di inserirli. Tutto sul telefono
 - Foto fronte e retro con ritaglio sugli angoli e raddrizzamento, pagine in più e allegati PDF
 - Modalità "mostra" a tutto schermo con luminosità al massimo, in cui scorri tra fronte, retro e pagine
 - Un tocco copia numeri e date, comodo quando compili un modulo online
@@ -131,6 +133,8 @@ compilarla sul computer usa Android Studio, oppure `gradle assembleDebug` con JD
 - Kotlin, Jetpack Compose, Material 3
 - Room + SQLCipher, AndroidX Biometric, WorkManager
 - ZXing (codici a barre), tutto sul telefono
+- Una piccola rete propria per le righe `<<<` dei documenti (`app/src/main/assets/mrz.bin`), addestrata
+  solo con righe inventate: `tools/mrz` spiega come rifarla
 
 ## Traduzioni
 
@@ -146,6 +150,8 @@ Vedi [PRIVACY.md](PRIVACY.md).
 - Luoghi di nascita (`app/src/main/assets/luoghi.tsv`): da
   [python-codicefiscale](https://github.com/fabiocaccamo/python-codicefiscale) (MIT), su dati ANPR e ISTAT
 - Algoritmi dei numeri personali verificati con [python-stdnum](https://arthurdejong.org/python-stdnum/)
+- Carattere OCR-B con cui è addestrata la lettura dei documenti (`tools/mrz/OCRB7.ttf`): di Matthew Skala
+  e Norbert Schwarz, pubblico dominio
 - Carattere: [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), SIL Open Font License
   (`OFL-PlusJakartaSans.txt`)
 - Icone: [Material Design Icons](https://github.com/google/material-design-icons), Apache 2.0

@@ -19,7 +19,7 @@ Documenti di famiglia
 Carte d'identità, patenti e tessere di tutta la famiglia. Cifrate e offline.
 ```
 
-**Descrizione completa** (2173/4000)
+**Descrizione completa** (2266/4000)
 
 ```
 Tutti i documenti della tua famiglia in un posto solo: carta d'identità, passaporto, patente, tessera sanitaria, permesso di soggiorno, libretto e assicurazione dell'auto. Sempre con te, anche senza connessione.
@@ -32,6 +32,7 @@ PRIVATA PER DAVVERO
 
 SEMPRE IN ORDINE
 • Fronte, retro e pagine in più per ogni documento, con ritaglio automatico dei bordi.
+• Numero e scadenza letti dalla foto del passaporto o della carta elettronica, sul telefono.
 • Numero, ente di rilascio e scadenza a portata di mano, da copiare con un tocco.
 • Promemoria prima della scadenza, anche nel tuo calendario.
 • Codice fiscale calcolato in automatico e sempre modificabile, con codice a barre.
@@ -75,7 +76,7 @@ Family Docs: ID wallet
 IDs, passports, licences and health cards for your family. Encrypted, offline.
 ```
 
-**Full description** (1975/4000)
+**Full description** (2063/4000)
 
 ```
 All your family's documents in one place: ID cards, passports, driving licences, health cards, residence permits, vehicle registration and insurance. Always with you, even without a connection.
@@ -88,6 +89,7 @@ TRULY PRIVATE
 
 ALWAYS UP TO DATE
 • Front, back and extra pages for every document, with edge cropping.
+• Number and expiry date read from your passport or electronic ID photo, on your phone.
 • Number, issuing authority and expiry date at hand, copied with one tap.
 • Reminders before documents expire, also in your calendar.
 • Health details and emergency contacts for every person.
