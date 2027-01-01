@@ -14,6 +14,9 @@ import com.google.zxing.common.HybridBinarizer
 
 data class ScannedCode(val text: String, val format: BarcodeFormat)
 
+/** Aspetto del codice sulla tessera: l'unica cosa che si può chiedere a chi la guarda. */
+enum class CodeLook { BARS, SQUARE, NUMBER }
+
 /** Immagine in scala di grigi, un byte per punto. */
 class Luma(val data: ByteArray, val width: Int, val height: Int)
 
@@ -38,16 +41,10 @@ object CardCodes {
 
     fun formatOf(name: String?): BarcodeFormat? = FORMATS.firstOrNull { it.name == name }
 
-    fun formatName(format: BarcodeFormat): String = when (format) {
-        BarcodeFormat.QR_CODE -> "QR"
-        BarcodeFormat.PDF_417 -> "PDF417"
-        BarcodeFormat.DATA_MATRIX -> "Data Matrix"
-        BarcodeFormat.AZTEC -> "Aztec"
-        BarcodeFormat.CODABAR -> "Codabar"
-        BarcodeFormat.CODE_128 -> "Code 128"
-        BarcodeFormat.CODE_39 -> "Code 39"
-        BarcodeFormat.CODE_93 -> "Code 93"
-        else -> format.name.replace('_', '-')
+    fun lookOf(format: BarcodeFormat?): CodeLook = when {
+        format == null -> CodeLook.NUMBER
+        isLinear(format) || format == BarcodeFormat.PDF_417 -> CodeLook.BARS
+        else -> CodeLook.SQUARE
     }
 
     fun read(source: LuminanceSource): ScannedCode? {
@@ -91,6 +88,30 @@ object CardCodes {
             text.length <= 80 && text.all { it.code in 32..126 } -> BarcodeFormat.CODE_128
             else -> BarcodeFormat.QR_CODE
         }
+    }
+
+    /**
+     * Tipo di codice da usare per [text], senza chiederlo: quello letto dalla tessera ([known]) finché
+     * va bene, altrimenti il più probabile. [look] è l'aspetto scelto a mano, null se non è stato scelto.
+     * Restituisce null se la tessera ha solo il numero.
+     */
+    fun chooseFormat(text: String, known: ScannedCode?, look: CodeLook?): BarcodeFormat? = when {
+        look == CodeLook.NUMBER -> null
+        known != null && (look == null || look == lookOf(known.format)) && (text == known.text || fits(text, known.format)) ->
+            known.format
+        look == CodeLook.SQUARE -> BarcodeFormat.QR_CODE
+        else -> guessFormat(text)
+    }
+
+    private fun fits(text: String, format: BarcodeFormat): Boolean {
+        // ZXing completa da solo i numeri a cui manca l'ultima cifra: il codice non sarebbe quello scritto.
+        val length = when (format) {
+            BarcodeFormat.EAN_13 -> 13
+            BarcodeFormat.UPC_A -> 12
+            BarcodeFormat.EAN_8, BarcodeFormat.UPC_E -> 8
+            else -> text.length
+        }
+        return text.length == length && matrix(text, format) != null
     }
 
     private fun hasEanCheckDigit(text: String): Boolean =

@@ -20,7 +20,9 @@ import android.widget.Toast
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
@@ -52,7 +54,8 @@ object Dates {
     fun formatNumeric(epochDay: Long?): String =
         epochDay?.let { LocalDate.ofEpochDay(it).format(numericFormat) } ?: ""
 
-    fun formatMillis(millis: Long?): String = millis?.let { format(Math.floorDiv(it, 86_400_000L)) } ?: ""
+    fun formatMillis(millis: Long?): String =
+        millis?.let { format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()) } ?: ""
 }
 
 enum class ExpiryStatus { EXPIRED, SOON, OK }

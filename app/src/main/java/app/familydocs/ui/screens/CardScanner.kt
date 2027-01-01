@@ -3,6 +3,7 @@ package app.familydocs.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
 import android.util.Size
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
@@ -53,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,10 +66,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -85,9 +90,16 @@ import java.util.concurrent.Executors
 /**
  * Inquadra il codice di una tessera e lo legge da solo. Le immagini della fotocamera restano in
  * memoria e non vengono salvate. Senza fotocamera si può usare una foto o scrivere il numero.
+ * Una foto scelta dalla galleria si vede intera prima di usarla, e viene passata al modulo
+ * per poterla rivedere accanto ai dati.
  */
 @Composable
-fun CardScanner(vm: AppViewModel, onFound: (ScannedCode) -> Unit, onManual: () -> Unit, onClose: () -> Unit) {
+fun CardScanner(
+    vm: AppViewModel,
+    onFound: (code: ScannedCode, photo: Bitmap?) -> Unit,
+    onManual: (photo: Bitmap?) -> Unit,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -100,7 +112,9 @@ fun CardScanner(vm: AppViewModel, onFound: (ScannedCode) -> Unit, onManual: () -
     var camera by remember { mutableStateOf<Camera?>(null) }
     var torch by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf(false) }
-    val notFound = stringResource(R.string.card_scan_not_found)
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var photoCode by remember { mutableStateOf<ScannedCode?>(null) }
+    val unreadable = stringResource(R.string.image_unreadable)
 
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     LaunchedEffect(Unit) {
@@ -116,10 +130,34 @@ fun CardScanner(vm: AppViewModel, onFound: (ScannedCode) -> Unit, onManual: () -
         if (uri == null) return@rememberLauncherForActivityResult
         reading = true
         scope.launch {
-            val found = vm.readCardCode(uri)
+            val opened = vm.openCardPhoto(uri)
+            if (opened == null) {
+                Toast.makeText(context, unreadable, Toast.LENGTH_LONG).show()
+            } else {
+                photo = opened
+                photoCode = null
+                photoCode = vm.readCardCode(opened)
+            }
             reading = false
-            if (found != null) onFound(found) else Toast.makeText(context, notFound, Toast.LENGTH_LONG).show()
         }
+    }
+    fun choosePhoto() {
+        AppLock.externalActivity = true
+        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    // Con una foto aperta la fotocamera resta spenta: non deve leggere un altro codice nel frattempo.
+    if (reading || photo != null) {
+        ChosenPhoto(
+            photo = photo,
+            code = photoCode,
+            reading = reading,
+            onUse = { onFound(it, photo) },
+            onOther = ::choosePhoto,
+            onManual = { onManual(photo) },
+            onBack = { photo = null },
+        )
+        return
     }
 
     BackHandler { onClose() }
@@ -136,7 +174,7 @@ fun CardScanner(vm: AppViewModel, onFound: (ScannedCode) -> Unit, onManual: () -
                 onError = { cameraFailed = true },
                 onFound = {
                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    onFound(it)
+                    onFound(it, null)
                 },
             )
             Box(
@@ -209,7 +247,6 @@ fun CardScanner(vm: AppViewModel, onFound: (ScannedCode) -> Unit, onManual: () -
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (reading) LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)))
             if (live) {
                 Text(
                     stringResource(R.string.card_scan_hint),
@@ -219,21 +256,79 @@ fun CardScanner(vm: AppViewModel, onFound: (ScannedCode) -> Unit, onManual: () -
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalButton(
-                    onClick = {
-                        AppLock.externalActivity = true
-                        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                    enabled = !reading,
-                    modifier = Modifier.weight(1f),
-                ) {
+                FilledTonalButton(onClick = ::choosePhoto, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
                     Text(stringResource(R.string.card_scan_photo), modifier = Modifier.padding(start = 8.dp))
                 }
-                FilledTonalButton(onClick = onManual, modifier = Modifier.weight(1f)) {
+                FilledTonalButton(onClick = { onManual(null) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.Keyboard, contentDescription = null)
                     Text(stringResource(R.string.card_scan_manual), modifier = Modifier.padding(start = 8.dp))
                 }
+            }
+        }
+    }
+}
+
+/** La foto scelta dalla galleria, intera e ingrandibile, con il codice trovato: si conferma o si cambia. */
+@Composable
+private fun ChosenPhoto(
+    photo: Bitmap?,
+    code: ScannedCode?,
+    reading: Boolean,
+    onUse: (ScannedCode) -> Unit,
+    onOther: () -> Unit,
+    onManual: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val image = remember(photo) { photo?.asImageBitmap() }
+    BackHandler { if (!reading) onBack() }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        IconButton(
+            onClick = onBack,
+            enabled = !reading,
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(8.dp),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White)
+        }
+        // Una foto nuova riparte non ingrandita.
+        key(photo) {
+            ZoomableBitmap(image, stringResource(R.string.card_photo_cd), Modifier.weight(1f))
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (reading) LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)))
+            Text(
+                when {
+                    reading -> stringResource(R.string.card_photo_reading)
+                    code != null -> stringResource(R.string.card_photo_found, code.text)
+                    else -> stringResource(R.string.card_scan_not_found)
+                },
+                color = Color.White,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Button(
+                onClick = { if (code != null) onUse(code) else onManual() },
+                enabled = !reading,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(if (code != null || reading) R.string.card_photo_use else R.string.card_photo_manual)) }
+            FilledTonalButton(onClick = onOther, enabled = !reading, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
+                Text(stringResource(R.string.card_photo_other), modifier = Modifier.padding(start = 8.dp))
             }
         }
     }

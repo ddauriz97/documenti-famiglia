@@ -12,7 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,6 +33,7 @@ import app.familydocs.ui.screens.PersonEditScreen
 import app.familydocs.ui.screens.PhotoViewerScreen
 import app.familydocs.ui.screens.SettingsScreen
 import app.familydocs.ui.screens.TravelScreen
+import app.familydocs.util.findActivity
 
 @Composable
 fun AppRoot(
@@ -75,6 +79,21 @@ fun AppRoot(
         }
         if (locked) {
             LockScreen(canAuthenticate = canAuth, onUnlock = onUnlockRequest)
+            if (AppLock.everUnlocked) {
+                // Le finestre di dialogo aperte (es. quella per oscurare un documento) stanno sopra questa
+                // schermata: una finestra nuova, aggiunta per ultima, copre anche quelle.
+                val activity = LocalContext.current.findActivity()
+                Dialog(
+                    onDismissRequest = { activity?.moveTaskToBack(true) },
+                    properties = DialogProperties(
+                        dismissOnClickOutside = false,
+                        usePlatformDefaultWidth = false,
+                        decorFitsSystemWindows = false,
+                    ),
+                ) {
+                    LockScreen(canAuthenticate = canAuth, onUnlock = onUnlockRequest)
+                }
+            }
         }
     }
 }

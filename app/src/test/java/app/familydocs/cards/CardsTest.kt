@@ -91,6 +91,44 @@ class CardsTest {
     }
 
     @Test
+    fun `il tipo di codice si sceglie da solo`() {
+        val itf = ScannedCode("12345678901231", BarcodeFormat.ITF)
+        // Letto dalla tessera: resta quello, anche se a mano si sarebbe indovinato un altro.
+        assertEquals(BarcodeFormat.ITF, CardCodes.chooseFormat(itf.text, itf, null))
+        assertEquals(BarcodeFormat.ITF, CardCodes.chooseFormat("12345678901248", itf, null))
+        assertEquals(BarcodeFormat.QR_CODE, CardCodes.chooseFormat(itf.text, itf, CodeLook.SQUARE))
+        assertEquals(BarcodeFormat.ITF, CardCodes.chooseFormat(itf.text, itf, CodeLook.BARS))
+        assertNull(CardCodes.chooseFormat(itf.text, itf, CodeLook.NUMBER))
+        // Scritto a mano.
+        assertEquals(BarcodeFormat.EAN_13, CardCodes.chooseFormat("2600123456784", null, null))
+        assertEquals(BarcodeFormat.QR_CODE, CardCodes.chooseFormat("2600123456784", null, CodeLook.SQUARE))
+        // Numero corretto dopo la lettura: con una cifra in meno l'EAN non va più bene.
+        val ean = ScannedCode("2600123456784", BarcodeFormat.EAN_13)
+        assertEquals(BarcodeFormat.EAN_13, CardCodes.chooseFormat("2600123456791", ean, null))
+        assertEquals(BarcodeFormat.CODE_128, CardCodes.chooseFormat("260012345679", ean, null))
+        assertEquals(BarcodeFormat.CODE_128, CardCodes.chooseFormat("2600123456780", ean, null))
+        // Qualunque numero scritto a mano si può disegnare.
+        for (text in listOf("1", "12345", "FID 001", "ABC-9", "città", "1".repeat(200))) {
+            val format = CardCodes.chooseFormat(text, null, null)!!
+            assertNotNull(text, CardCodes.matrix(text, format))
+        }
+        assertEquals(CodeLook.BARS, CardCodes.lookOf(BarcodeFormat.PDF_417))
+        assertEquals(CodeLook.SQUARE, CardCodes.lookOf(BarcodeFormat.AZTEC))
+        assertEquals(CodeLook.NUMBER, CardCodes.lookOf(null))
+    }
+
+    @Test
+    fun `la stessa tessera si riconosce, ma la tessera sanitaria vale per più negozi`() {
+        val coop = StoreCard(id = 1, name = "Coop", code = "2600123456784", format = "EAN_13")
+        val farmacia = StoreCard(id = 2, name = "Farmacia", code = "RSSMRA85T10A562S", format = "CODE_39")
+        val all = listOf(coop, farmacia)
+        assertEquals(coop, CardCatalog.duplicate("2600123456784", all, null))
+        assertNull(CardCatalog.duplicate("2600123456784", all, exceptId = 1))
+        assertNull(CardCatalog.duplicate("RSSMRA85T10A562S", all, null))
+        assertNull(CardCatalog.duplicate("", all, null))
+    }
+
+    @Test
     fun `i negozi si riconoscono dal nome intero, non da pezzi di parole`() {
         assertEquals("Esselunga", CardCatalog.match("esselunga Trento")?.name)
         assertEquals("Tigotà", CardCatalog.match("TIGOTA")?.name)

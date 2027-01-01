@@ -32,6 +32,7 @@ import app.familydocs.util.ImageEffects
 import app.familydocs.util.Images
 import app.familydocs.util.PdfPages
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -250,9 +251,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { db.cards().changeBalance(id, delta, System.currentTimeMillis()) }
     }
 
-    /** Cerca il codice di una tessera in una foto della galleria. */
-    suspend fun readCardCode(uri: Uri): ScannedCode? = withContext(Dispatchers.IO) {
-        runCatching { Barcode.readCard(Images.decode(context, uri, 2000)) }.getOrNull()
+    /** Apre la foto di una tessera scelta dalla galleria: resta in memoria, non viene salvata. */
+    suspend fun openCardPhoto(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching { Images.decode(context, uri, 2000) }.getOrNull()
+    }
+
+    /** Cerca il codice di una tessera in una foto. */
+    suspend fun readCardCode(photo: Bitmap): ScannedCode? = withContext(Dispatchers.Default) {
+        runCatching { Barcode.readCard(photo) }.getOrNull()
     }
 
     // ---------- Foto e PDF ----------
@@ -486,11 +492,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Backup ----------
 
-    suspend fun exportBackup(uri: Uri, password: CharArray): Result<Int> = withContext(Dispatchers.IO) {
+    // Uscire dalle impostazioni non interrompe un backup o un ripristino a metà.
+    suspend fun exportBackup(uri: Uri, password: CharArray): Result<Int> = withContext(Dispatchers.IO + NonCancellable) {
         runCatching { backup.export(uri, password) }.also { password.fill('\u0000') }
     }
 
-    suspend fun importBackup(uri: Uri, password: CharArray): Result<Int> = withContext(Dispatchers.IO) {
+    suspend fun importBackup(uri: Uri, password: CharArray): Result<Int> = withContext(Dispatchers.IO + NonCancellable) {
         runCatching { backup.import(uri, password) }.also { password.fill('\u0000') }
     }
 }

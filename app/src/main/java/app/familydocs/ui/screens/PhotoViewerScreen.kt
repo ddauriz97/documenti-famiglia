@@ -36,8 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -117,7 +119,17 @@ fun PhotoViewerScreen(vm: AppViewModel, photos: List<String>, start: Int) {
 
 @Composable
 private fun ZoomableImage(vm: AppViewModel, photo: String, onZoomChange: (Boolean) -> Unit) {
-    val bitmap = rememberPhoto(vm, photo)
+    ZoomableBitmap(rememberPhoto(vm, photo), stringResource(R.string.photo_cd), onZoomChange = onZoomChange)
+}
+
+/** Immagine che si ingrandisce con due dita o con un doppio tocco. */
+@Composable
+fun ZoomableBitmap(
+    bitmap: ImageBitmap?,
+    description: String,
+    modifier: Modifier = Modifier,
+    onZoomChange: (Boolean) -> Unit = {},
+) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
@@ -129,8 +141,9 @@ private fun ZoomableImage(vm: AppViewModel, photo: String, onZoomChange: (Boolea
     }
 
     Box(
-        Modifier
+        modifier
             .fillMaxSize()
+            .clipToBounds()
             .pointerInput(Unit) {
                 detectTapGestures(onDoubleTap = { update(if (scale > 1f) 1f else 2.5f, Offset.Zero) })
             }
@@ -155,7 +168,7 @@ private fun ZoomableImage(vm: AppViewModel, photo: String, onZoomChange: (Boolea
         if (bitmap != null) {
             Image(
                 bitmap = bitmap,
-                contentDescription = stringResource(R.string.photo_cd),
+                contentDescription = description,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()

@@ -147,7 +147,7 @@ class BackupManager(
                 attachments.forEach { db.attachments().insert(it) }
                 cards.forEach { db.cards().insert(it) }
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             newFiles.forEach { files.delete(it) }
             throw e
         }

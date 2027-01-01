@@ -1,8 +1,10 @@
 package app.familydocs.ui.screens
 
+import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -88,7 +91,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -109,6 +114,7 @@ import app.familydocs.cards.CardCatalog
 import app.familydocs.cards.CardCategory
 import app.familydocs.cards.CardCodes
 import app.familydocs.cards.CardColors
+import app.familydocs.cards.CodeLook
 import app.familydocs.cards.Money
 import app.familydocs.cards.ScannedCode
 import app.familydocs.data.CARD_REMINDER_DAYS
@@ -152,7 +158,8 @@ private fun categoryIcon(category: CardCategory): ImageVector = when (category) 
 /** Tessera in miniatura: negozio, intestatario e saldo. */
 @Composable
 fun StoreCardTile(card: StoreCard, holder: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val expired = expiryInfo(card.expiryDate, CARD_REMINDER_DAYS)?.status == ExpiryStatus.EXPIRED
+    // Il giorno della scadenza la tessera vale ancora.
+    val expired = (expiryInfo(card.expiryDate, CARD_REMINDER_DAYS)?.daysLeft ?: 0) < 0
     Card(
         onClick = onClick,
         modifier = modifier.aspectRatio(1.586f),
@@ -366,16 +373,16 @@ private fun CodePanel(name: String, code: String, format: BarcodeFormat?, colorI
 
 /** Disegna il codice con moduli larghi un numero intero di punti dello schermo, così resta nitido. */
 @Composable
-private fun CodeImage(matrix: BitMatrix, linear: Boolean, description: String) {
+private fun CodeImage(matrix: BitMatrix, linear: Boolean, description: String, barHeight: Dp = 130.dp, maxSquare: Dp = 300.dp) {
     // Margine bianco richiesto dai lettori: 10 moduli ai lati delle barre, 4 attorno ai codici 2D.
     val quiet = if (linear) 10 else 4
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
-        val available = with(density) { (if (linear) maxWidth else minOf(maxWidth, 300.dp)).toPx() }
+        val available = with(density) { (if (linear) maxWidth else minOf(maxWidth, maxSquare)).toPx() }
         val fit = available / (matrix.width + 2 * quiet)
         val module = if (fit >= 1f) fit.toInt().toFloat() else fit
         val width: Dp = with(density) { (module * matrix.width).toDp() }
-        val height: Dp = if (linear) 130.dp else with(density) { (module * matrix.height).toDp() }
+        val height: Dp = if (linear) barHeight else with(density) { (module * matrix.height).toDp() }
         Canvas(
             Modifier
                 .size(width, height)
@@ -502,8 +509,18 @@ fun CardEditScreen(vm: AppViewModel, cardId: Long?) {
     var name by rememberSaveable { mutableStateOf(existing?.name.orEmpty()) }
     var prepaid by rememberSaveable { mutableStateOf(existing?.prepaid ?: false) }
     var code by rememberSaveable { mutableStateOf(existing?.code.orEmpty()) }
-    var formatName by rememberSaveable { mutableStateOf(existing?.format) }
-    var formatTouched by rememberSaveable { mutableStateOf(existing != null) }
+    // Codice letto dalla tessera (o già salvato): finché il numero è questo si usa così com'è.
+    var knownText by rememberSaveable { mutableStateOf(existing?.code) }
+    var knownFormat by rememberSaveable { mutableStateOf(existing?.format) }
+    var scanned by rememberSaveable { mutableStateOf(false) }
+    /** Aspetto del codice scelto a mano; null = decide l'app. */
+    var look by rememberSaveable {
+        mutableStateOf(if (existing != null && CardCodes.formatOf(existing.format) == null) CodeLook.NUMBER else null)
+    }
+    // Foto scelta dalla galleria: si può rivedere mentre si compila, ma non viene salvata.
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var photoOpen by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
     var personId by rememberSaveable { mutableStateOf(existing?.personId) }
     /** null = scelto dall'app in base al nome. */
     var color by rememberSaveable { mutableStateOf(existing?.colorIndex) }
@@ -517,16 +534,19 @@ fun CardEditScreen(vm: AppViewModel, cardId: Long?) {
     val context = LocalContext.current
     val duplicateMessage = stringResource(R.string.card_duplicate)
 
-    fun useCode(found: ScannedCode) {
-        val same = all.firstOrNull { it.id != existing?.id && it.code == found.text && it.format == found.format.name }
+    fun useCode(found: ScannedCode, from: Bitmap?) {
+        val same = CardCatalog.duplicate(found.text, all, existing?.id)
         if (same != null) {
             Toast.makeText(context, duplicateMessage, Toast.LENGTH_LONG).show()
             if (existing == null) vm.replaceTop(Screen.CardShow(same.id)) else scanning = false
             return
         }
         code = found.text
-        formatName = found.format.name
-        formatTouched = true
+        knownText = found.text
+        knownFormat = found.format.name
+        scanned = true
+        look = null
+        photo = from
         if (existing == null) {
             // Impara dalle tessere già salvate: stesso inizio del codice, probabilmente stesso negozio.
             if (name.isBlank()) {
@@ -547,14 +567,26 @@ fun CardEditScreen(vm: AppViewModel, cardId: Long?) {
         CardScanner(
             vm = vm,
             onFound = ::useCode,
-            onManual = { scanning = false },
+            onManual = {
+                if (it != null) photo = it
+                scanning = false
+            },
             onClose = { if (existing == null && code.isBlank()) vm.back() else scanning = false },
         )
         return
     }
 
-    val cleanCode = CardCodes.normalize(code)
-    val format = CardCodes.formatOf(formatName)
+    photo?.takeIf { photoOpen }?.let {
+        PhotoFullScreen(it) { photoOpen = false }
+        return
+    }
+
+    val cleanCode = if (code == knownText) code else CardCodes.normalize(code)
+    val format = remember(cleanCode, knownText, knownFormat, look) {
+        val known = CardCodes.formatOf(knownFormat)?.let { ScannedCode(knownText.orEmpty(), it) }
+        CardCodes.chooseFormat(cleanCode, known, look)
+    }
+    val duplicate = CardCatalog.duplicate(cleanCode, all, existing?.id)
     val drawable = format == null || remember(cleanCode, format) { CardCodes.matrix(cleanCode, format) != null }
     val balance = Money.parse(balanceText, currency)
     val balanceOk = !prepaid || balanceText.isBlank() || balance != null
@@ -569,7 +601,7 @@ fun CardEditScreen(vm: AppViewModel, cardId: Long?) {
             name = name.trim(),
             prepaid = prepaid,
             code = cleanCode,
-            format = formatName,
+            format = format?.name,
             personId = personId,
             colorIndex = color ?: autoColor,
             balance = newBalance,
@@ -609,10 +641,11 @@ fun CardEditScreen(vm: AppViewModel, cardId: Long?) {
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            photo?.let { PhotoReview(it) { photoOpen = true } }
             OutlinedTextField(
                 value = name,
                 onValueChange = {
@@ -645,16 +678,13 @@ fun CardEditScreen(vm: AppViewModel, cardId: Long?) {
 
             OutlinedTextField(
                 value = code,
-                onValueChange = {
-                    code = it
-                    if (!formatTouched) formatName = CardCodes.guessFormat(CardCodes.normalize(it)).name
-                },
+                onValueChange = { code = it },
                 label = { Text(stringResource(R.string.field_card_number)) },
                 isError = cleanCode.isNotBlank() && !drawable,
-                supportingText = if (cleanCode.isNotBlank() && !drawable) {
-                    { Text(stringResource(R.string.card_code_invalid)) }
-                } else {
-                    null
+                supportingText = when {
+                    cleanCode.isNotBlank() && !drawable -> ({ Text(stringResource(R.string.card_code_invalid)) })
+                    duplicate != null -> ({ Text(stringResource(R.string.card_duplicate_of, duplicate.name)) })
+                    else -> null
                 },
                 trailingIcon = {
                     IconButton(onClick = { scanning = true }) {
@@ -664,9 +694,10 @@ fun CardEditScreen(vm: AppViewModel, cardId: Long?) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            FormatDropdown(format) {
-                formatName = it?.name
-                formatTouched = true
+            if (cleanCode.isNotBlank()) {
+                // Un codice letto dalla tessera è già giusto: non c'è niente da chiedere.
+                if (!scanned || code != knownText) LookPicker(CardCodes.lookOf(format)) { look = it }
+                if (format != null) CodePreview(cleanCode, format)
             }
 
             if (prepaid) {
@@ -738,17 +769,89 @@ private fun ColorDot(index: Int, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** Com'è fatto il codice: si vede guardando la tessera, il tipo esatto lo sceglie l'app. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FormatDropdown(selected: BarcodeFormat?, onSelect: (BarcodeFormat?) -> Unit) {
-    val none = stringResource(R.string.card_format_none)
-    Dropdown(
-        label = stringResource(R.string.card_format),
-        value = selected?.let { CardCodes.formatName(it) } ?: none,
-        options = CardCodes.FORMATS.map { it to CardCodes.formatName(it) } + (null to none),
-        supporting = stringResource(R.string.card_format_hint),
-        onSelect = onSelect,
+private fun LookPicker(selected: CodeLook, onSelect: (CodeLook) -> Unit) {
+    val options = listOf(
+        CodeLook.BARS to R.string.card_look_bars,
+        CodeLook.SQUARE to R.string.card_look_square,
+        CodeLook.NUMBER to R.string.card_look_number,
     )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.card_look), style = MaterialTheme.typography.bodyMedium)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, (look, label) ->
+                SegmentedButton(
+                    selected = selected == look,
+                    onClick = { onSelect(look) },
+                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                    // Senza spunta: tre scritte devono stare anche su schermi stretti.
+                    icon = {},
+                ) { Text(stringResource(label), maxLines = 1) }
+            }
+        }
+        Text(
+            stringResource(R.string.card_look_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Il codice come si vedrà alla cassa, da confrontare con la tessera prima di salvare. */
+@Composable
+private fun CodePreview(code: String, format: BarcodeFormat) {
+    val matrix = remember(code, format) { CardCodes.matrix(code, format) } ?: return
+    val caption = stringResource(R.string.card_preview)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CodeImage(matrix, CardCodes.isLinear(format), caption, barHeight = 64.dp, maxSquare = 160.dp)
+        Text(caption, color = Color.DarkGray, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** La foto scelta dalla galleria, sopra i dati da controllare. */
+@Composable
+private fun PhotoReview(photo: Bitmap, onOpen: () -> Unit) {
+    val image = remember(photo) { photo.asImageBitmap() }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(190.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(onClickLabel = stringResource(R.string.card_photo_zoom), onClick = onOpen),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(image, contentDescription = stringResource(R.string.card_photo_cd), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        }
+        Text(
+            stringResource(R.string.card_photo_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PhotoFullScreen(photo: Bitmap, onClose: () -> Unit) {
+    val image = remember(photo) { photo.asImageBitmap() }
+    BackHandler { onClose() }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        ZoomableBitmap(image, stringResource(R.string.card_photo_cd))
+        IconButton(onClick = onClose, modifier = Modifier.statusBarsPadding().padding(8.dp)) {
+            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close), tint = Color.White)
+        }
+    }
 }
 
 @Composable
@@ -764,7 +867,7 @@ private fun HolderDropdown(people: List<Person>, selected: Long?, onSelect: (Lon
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> Dropdown(label: String, value: String, options: List<Pair<T, String>>, supporting: String? = null, onSelect: (T) -> Unit) {
+private fun <T> Dropdown(label: String, value: String, options: List<Pair<T, String>>, onSelect: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
@@ -774,7 +877,6 @@ private fun <T> Dropdown(label: String, value: String, options: List<Pair<T, Str
             singleLine = true,
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            supportingText = supporting?.let { { Text(it) } },
             modifier = Modifier
                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth(),

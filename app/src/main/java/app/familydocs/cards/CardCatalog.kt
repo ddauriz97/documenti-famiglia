@@ -1,6 +1,7 @@
 package app.familydocs.cards
 
 import app.familydocs.data.StoreCard
+import app.familydocs.fiscal.FiscalCode
 import java.text.Normalizer
 import kotlin.math.absoluteValue
 
@@ -173,6 +174,13 @@ object CardCatalog {
         val best = candidates.filter { it.second == longest }.map { it.first }
         return best.first().takeIf { best.distinctBy { c -> normalize(c.name) }.size == 1 }
     }
+
+    /**
+     * Tessera già salvata con lo stesso codice. La tessera sanitaria non conta: più negozi la usano
+     * come tessera fedeltà, quindi lo stesso codice può servire per negozi diversi.
+     */
+    fun duplicate(code: String, cards: List<StoreCard>, exceptId: Long?): StoreCard? =
+        if (code.isBlank() || FiscalCode.isValid(code)) null else cards.firstOrNull { it.id != exceptId && it.code == code }
 
     private const val MIN_PREFIX = 6
 }

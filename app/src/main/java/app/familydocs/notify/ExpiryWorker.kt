@@ -27,18 +27,18 @@ class ExpiryWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         for (doc in db.documents().getAll()) {
             if (doc.archivedAt != null) continue
             val daysLeft = daysLeftIfDue(doc.expiryDate, doc.reminderDays, doc.lastNotifiedDay, today) ?: continue
-            Notifications.showExpiry(
+            val shown = Notifications.showExpiry(
                 applicationContext, doc.id.toInt(), doc.title(applicationContext), names[doc.personId].orEmpty(), card = false, daysLeft,
             )
-            db.documents().setNotified(doc.id, today)
+            if (shown) db.documents().setNotified(doc.id, today)
         }
         for (card in db.cards().getAll()) {
             val daysLeft = daysLeftIfDue(card.expiryDate, CARD_REMINDER_DAYS, card.lastNotifiedDay, today) ?: continue
             // Numeri negativi, per non sostituire la notifica di un documento con lo stesso id.
-            Notifications.showExpiry(
+            val shown = Notifications.showExpiry(
                 applicationContext, -card.id.toInt(), card.name, card.personId?.let { names[it] }.orEmpty(), card = true, daysLeft,
             )
-            db.cards().setNotified(card.id, today)
+            if (shown) db.cards().setNotified(card.id, today)
         }
         return Result.success()
     }

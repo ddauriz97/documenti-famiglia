@@ -16,6 +16,7 @@ import app.familydocs.R
 import app.familydocs.data.AppDatabase
 import app.familydocs.data.PhotoStore
 import app.familydocs.security.KeyManager
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
@@ -93,6 +94,7 @@ object AutoBackup {
         val password = p.getString(KEY_PASSWORD, null)?.let {
             String(KeyManager.decrypt(Base64.decode(it, Base64.NO_WRAP)), Charsets.UTF_8).toCharArray()
         } ?: return false
+        var created: DocumentFile? = null
         return try {
             val folder = DocumentFile.fromTreeUri(context, folderUri)
                 ?: throw IllegalStateException(context.getString(R.string.auto_err_folder))
@@ -101,6 +103,7 @@ object AutoBackup {
             folder.findFile(name)?.delete()
             val file = folder.createFile("application/octet-stream", name)
                 ?: throw IllegalStateException(context.getString(R.string.auto_err_create))
+            created = file
             val db = AppDatabase.get(context)
             BackupManager(context, db, PhotoStore(context)).export(file.uri, password)
             folder.listFiles()
@@ -110,7 +113,11 @@ object AutoBackup {
                 .forEach { it.delete() }
             p.edit().putLong(KEY_LAST, System.currentTimeMillis()).remove(KEY_ERROR).apply()
             true
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Anche la memoria esaurita, che non è una Exception: un backup fallito si deve vedere nelle
+            // impostazioni, e un file a metà non deve sembrare un backup buono.
+            runCatching { created?.delete() }
+            if (e is CancellationException) throw e
             p.edit().putString(KEY_ERROR, e.message ?: e.javaClass.simpleName).apply()
             false
         } finally {

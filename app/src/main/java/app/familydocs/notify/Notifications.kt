@@ -1,17 +1,13 @@
 package app.familydocs.notify
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import app.familydocs.MainActivity
 import app.familydocs.R
 
@@ -30,14 +26,10 @@ object Notifications {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
+    /** Restituisce false se le notifiche non sono permesse e quindi l'avviso non è partito. */
     @SuppressLint("MissingPermission")
-    fun showExpiry(context: Context, notificationId: Int, name: String, personName: String, card: Boolean, daysLeft: Long) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+    fun showExpiry(context: Context, notificationId: Int, name: String, personName: String, card: Boolean, daysLeft: Long): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
 
         val title = context.getString(
             when {
@@ -83,5 +75,6 @@ object Notifications {
             .build()
 
         NotificationManagerCompat.from(context).notify(notificationId, notification)
+        return true
     }
 }

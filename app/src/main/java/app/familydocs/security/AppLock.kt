@@ -40,6 +40,14 @@ object AppLock {
         if (unlocked) backgroundAt = SystemClock.elapsedRealtime()
     }
 
+    /**
+     * L'uscita verso un'altra app vale una volta sola. Il selettore delle foto non copre tutta l'app,
+     * quindi non passa da [onStart]: senza questo il tempo più lungo varrebbe per l'uscita successiva.
+     */
+    fun onResume() {
+        externalActivity = false
+    }
+
     fun onStart() {
         if (!unlocked || authInProgress) return
         val grace = if (externalActivity) EXTERNAL_GRACE_MS else GRACE_MS
